@@ -1,0 +1,43 @@
+name: Import initial PlateVision source distribution
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['platevision-0.1.0a1.tar.gz']
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore tracked project files once
+        run: |
+          set -eu
+          test ! -e pyproject.toml
+          archive=platevision-0.1.0a1.tar.gz
+          test "$(stat -c %s "$archive")" = 700346
+          python3 - <<'PY'
+          import pathlib, tarfile, json, hashlib
+          with tarfile.open('platevision-0.1.0a1.tar.gz') as tar:
+              for item in tar:
+                  root, *parts = pathlib.PurePosixPath(item.name).parts
+                  assert root == 'platevision-0.1.0a1' and '..' not in parts
+                  if not item.isfile() or not parts or 'platevision.egg-info' in parts:
+                      continue
+                  path = pathlib.Path(*parts)
+                  if parts[0] not in {'src','training','benchmarks','tests','examples','docs','LICENSE','MANIFEST.in','pyproject.toml'} and not (len(parts)==1 and path.suffix=='.md'):
+                      continue
+                  path.parent.mkdir(exist_ok=True, parents=True)
+                  with path.open('xb') as out:
+                      out.write(tar.extractfile(item).read())
+          for model in ['region','glyph','corners']:
+              base = pathlib.Path('src/platevision/models') / model
+              assert hashlib.sha256(base.with_suffix('.onnx').read_bytes()).hexdigest() == json.loads(base.with_suffix('.json').read_text())['sha256']
+          PY
+          printf '%s\n' '.venv*/' 'wheels/' '__pycache__/' '*.egg-info/' 'build/' 'dist/' '.pytest_cache/' '.coverage' '*.mp4' 'local/' '.env' > .gitignore
+          git rm -- "$archive"
+          git add .gitignore src training benchmarks tests examples docs LICENSE MANIFEST.in pyproject.toml *.md
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import PlateVision 0.1.0a1 sources and verified ONNX weights'
+          git push origin HEAD:main
