@@ -1,0 +1,22 @@
+{
+  "version": "1",
+  "schema": 1,
+  "source": "training/train_corners.py",
+  "license": "MIT",
+  "file": "corners.onnx",
+  "sha256": "f5fb1b6a3f087cff76900bdc73d25f139122e7d699b2027a8245e2ea6869abfc",
+  "size": [
+    32,
+    12
+  ],
+  "layout": "NF",
+  "color": "GRAY",
+  "scale": 0.00392156862745098,
+  "input": "input",
+  "outputs": [
+    "output"
+  ],
+  "format": "normalized_xy",
+  "alphabet": "",
+  "decoder": "corners"
+}

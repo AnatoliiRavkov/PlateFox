@@ -1,0 +1,22 @@
+{
+  "version": "1",
+  "schema": 1,
+  "source": "training/train.py",
+  "license": "MIT",
+  "file": "region.onnx",
+  "sha256": "9a8477ff898f1af1e58ef3ac71a49fafe66684fd4e4cbbe1a11d99e09ebce411",
+  "size": [
+    64,
+    12
+  ],
+  "layout": "NF",
+  "color": "GRAY",
+  "scale": 0.00392156862745098,
+  "input": "input",
+  "outputs": [
+    "output"
+  ],
+  "format": "probabilities",
+  "alphabet": "01",
+  "decoder": "region"
+}

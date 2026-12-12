@@ -1,0 +1,6 @@
+include *.md
+recursive-include training *.py
+recursive-include examples *.py
+recursive-include tests *.py
+recursive-include benchmarks *.py *.json
+recursive-include docs *.md

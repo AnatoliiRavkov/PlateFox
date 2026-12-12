@@ -1,0 +1,5 @@
+{
+ "code":"UA",
+ "regions":["AA","AB","AC","AE","AH","AI","AK","AM","AO","AP","AT","AX","BA","BB","BC","BE","BH","BI","BK","BM","BO","BT","BX","CA","CB","CE","CH","KA","KB","KC","KE","KH","KI","KK","KM","KO","KP","KT","KX","HA","HB","HC","HE","HH","HI","HK","HM","HO","HP","HT","HX","IA","IB","IC","IH"],
+ "formats":{"standard":"[ABCEHIKMOPTX]{2}[0-9]{4}[ABCEHIKMOPTX]{2}","electric_candidate":"[ABCEHIKMOPTX]{2}[0-9]{4}Z[A-Z]"}
+}

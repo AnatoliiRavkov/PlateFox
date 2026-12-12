@@ -1,0 +1,95 @@
+# PlateVision 0.1.0a1
+
+[English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
+
+Експериментальна офлайн-бібліотека ANPR. Вбудований профіль synthetic навчений на згенерованих номерах із простим тлом. Роботу на дорожніх фото та спеціальних знаках не перевірено. Не використовуйте для автоматичного ухвалення рішень.
+
+## Встановлення
+
+Створіть середовище Python x64, бажано 3.12. Запускайте з кореня проєкту. Друга команда додає відео й OpenCV для USB-камер, CLAHE та корекції перспективи.
+
+~~~text
+python -m pip install .
+python -m pip install ".[video,opencv]"
+platevision doctor
+platevision models verify
+~~~
+
+Обов’язкові NumPy, Pillow та ONNX Runtime. GPU і фреймворки навчання не потрібні. Доступність бінарних пакунків і обмеження ОС описано в [docs/platforms.md](docs/platforms.md).
+
+## Перевірка на згенерованих даних
+
+~~~text
+python -m training.generate local/demo --count 4 --plates 2
+platevision recognize local/demo/20000.jpg --country UA --output local/results.json --annotate local/marked.jpg --crops local/crops
+platevision recognize local/demo --output local/results.csv
+platevision recognize local/demo --output local/results.jsonl
+platevision benchmark --image local/demo/20000.jpg --device cpu
+~~~
+
+~~~python
+from platevision import PlateRecognizer
+
+with PlateRecognizer(device="cpu", country="auto", offline=True,
+                     detection_threshold=0.4, recognition_threshold=0.7,
+                     return_crop=True) as r:
+    path = "local/demo/20000.jpg"
+    results = r.recognize(path)
+    boxes = r.detect(path)
+    batch = r.recognize_batch([path, "local/demo/20001.jpg"])
+    marked_bgr = r.annotate(path, results)
+    for p in results:
+        print(p.to_json())
+        crop_result = r.recognize_plate(p.crop)
+~~~
+
+Підтримуються шляхи, байти файлу й масиви uint8 BGR. Координати xyxy не включають праву й нижню межі. Confidence дорівнює добутку оцінки області й середнього за символами, без калібрування. raw_text зберігає результат OCR. Невідомі поля мають значення None. JSON не містить пікселів. У комплекті лише частина шаблонів UA. Вимкнення через validate=False. Для нової країни скопіюйте JSON UA у свій countries_dir та змініть code, regions і formats.
+
+## Відео й камери
+
+~~~text
+platevision video input.mp4 --output result.mp4
+platevision stream 0 --fps 5
+~~~
+
+~~~python
+import os
+from platevision import PlateRecognizer
+
+with PlateRecognizer(intra_op_num_threads=1) as r:
+    for event in r.stream(os.environ["CAMERA_URL"], fps=5, timeout=5,
+                          deduplicate=True, reconnect=True, min_confirmations=2,
+                          max_track_age=10, voting_window=7):
+        print(event.track_id, event.confidence)
+~~~
+
+Задайте CAMERA_URL з адресою RTSP чи HTTP. У черзі залишається останній кадр. Вихідне відео без звуку. USB-драйвер може блокувати читання. Для кожної камери використовуйте окремий трекер, як у [examples/multi_camera.py](examples/multi_camera.py).
+
+## Моделі й діагностика
+
+Вбудовані моделі працюють без мережі. Профілі nano, balanced і accurate використовують неперевірені зовнішні ваги. Перед завантаженням перевірте ліцензії. Прапорець довіри застосовуйте лише після незалежної перевірки джерела детектора. Для власних моделей передайте model=(detector_json, ocr_json).
+
+~~~text
+python -m pip install ".[hub]"
+platevision models download balanced --trust-first-download
+platevision models verify balanced
+platevision doctor --model balanced
+~~~
+
+Якщо файлів немає, перевірте кеш і повторіть дозволене завантаження. За порожнього результату перевірте detect, потім OCR на фрагменті, освітлення, нахил і різкість. device приймає auto, cpu, cuda, directml, coreml і openvino. Якщо провайдер недоступний, бібліотека попереджає й вибирає CPU. Встановлюйте лише один варіант ORT. [GPU / JSON](docs/models.md) · [Ліцензії](MODEL_SOURCES.md)
+
+## Розробка, навчання й експорт
+
+Запускайте в робочій копії. Навчання замінює ONNX і JSON у проєкті. Використовуйте незалежну тестову вибірку. Для INT8 потрібен extra training і новий хеш.
+
+~~~text
+python -m pip install -e ".[dev]"
+python -m pytest
+python -m training.train
+python -m training.train_corners
+python -m training.quantize src/platevision/models/glyph.onnx local/optimized.onnx
+python -m benchmarks.evaluate local/demo/labels.jsonl
+python -m build
+~~~
+
+[Вимірювання](BENCHMARK.md) · [Обмеження й плани](ROADMAP.md)

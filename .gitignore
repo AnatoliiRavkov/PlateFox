@@ -1,0 +1,11 @@
+.venv*/
+wheels/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+*.mp4
+local/
+.env

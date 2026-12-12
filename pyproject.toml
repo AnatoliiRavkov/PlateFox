@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "platevision"
+version = "0.1.0a1"
+description = "Experimental offline plate detection and OCR with ONNX Runtime"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["numpy>=1.24", "Pillow>=10.1", "onnxruntime>=1.17"]
+
+[project.optional-dependencies]
+hub = ["PyYAML>=6"]
+video = ["av>=14"]
+opencv = ["opencv-python-headless>=4.8"]
+training = ["onnx>=1.16","opencv-python-headless>=4.8"]
+dev = ["pytest","pytest-cov","ruff","mypy","build","psutil","av>=14"]
+
+[project.scripts]
+platevision = "platevision.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+platevision = ["models/*.json","models/*.onnx","countries/*.json","py.typed"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src","."]
+testpaths = ["tests"]
+
+[tool.mypy]
+ignore_missing_imports = true

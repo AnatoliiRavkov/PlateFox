@@ -1,0 +1,41 @@
+{
+  "images": 100,
+  "plates": 200,
+  "hits": 200,
+  "exact_count": 200,
+  "precision": 1.0,
+  "recall": 1.0,
+  "exact": 1.0,
+  "end_to_end": 1.0,
+  "cer": 0.0,
+  "character_accuracy": 1.0,
+  "country": 1.0,
+  "negative_frame_fpr": null,
+  "map50": 1.0,
+  "map50_95": 0.9931153779345546,
+  "cold_ms": 81.21199999732198,
+  "mean_ms": 34.0692777779145,
+  "p50_95_99_ms": [
+    33.22759999718983,
+    43.40693000413012,
+    45.67547200116678
+  ],
+  "fps": 29.351957693927186,
+  "rss": 67493888,
+  "day": {
+    "images": 100,
+    "plates": 200,
+    "hits": 200,
+    "exact_count": 200,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "end_to_end": 1.0,
+    "cer": 0.0,
+    "character_accuracy": 1.0,
+    "country": 1.0,
+    "negative_frame_fpr": null,
+    "map50": 1.0,
+    "map50_95": 0.9931153779345546
+  }
+}

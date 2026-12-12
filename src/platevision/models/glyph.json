@@ -1,0 +1,22 @@
+{
+  "version": "1",
+  "schema": 1,
+  "source": "training/train.py",
+  "license": "MIT",
+  "file": "glyph.onnx",
+  "sha256": "815fc9092411316e4796bf8bda9f5c5610aa9e72b9d2b99cc9f00c6e5f539f94",
+  "size": [
+    14,
+    20
+  ],
+  "layout": "NF",
+  "color": "GRAY",
+  "scale": 0.00392156862745098,
+  "input": "input",
+  "outputs": [
+    "output"
+  ],
+  "format": "probabilities",
+  "alphabet": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "decoder": "glyph"
+}
