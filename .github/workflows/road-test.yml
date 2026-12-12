@@ -1,0 +1,60 @@
+name: Road sample integration
+on:
+  workflow_dispatch:
+  push:
+    branches: ['road-*', '*/road-*', 'AnatoliiRavkov-patch-*']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install '.[hub]' pytest av
+      - run: python -m pytest -q
+      - name: Test published research checkpoints on public samples
+        run: |
+          python -u - <<'PY'
+          import hashlib, json, time, tempfile
+          from urllib.request import urlopen
+          from platevision import PlateRecognizer
+          from platevision.model_manager import ModelManager
+          from PIL import Image
+          from io import BytesIO
+          from pathlib import Path
+          def fetch(url):
+              with urlopen(url,timeout=30) as response:
+                  return response.read()
+          upstream = 'ria-com/nomeroff-net'
+          revision = json.loads(fetch(f'https://api.github.com/repos/{upstream}/commits/master'))['sha']
+          print('Reference revision',revision)
+          images = []
+          for i in (1,2):
+              url = f'https://raw.githubusercontent.com/{upstream}/{revision}/data/examples/oneline_images/example{i}.jpeg'
+              raw = fetch(url)
+              print('Sample',i,Image.open(BytesIO(raw)).size,hashlib.sha256(raw).hexdigest())
+              images.append(raw)
+          with tempfile.TemporaryDirectory() as tmp:
+              mgr = ModelManager(tmp,auto_download=True)
+              paths = mgr.upstream('balanced',trust_first_download=True)
+              for path in paths:
+                  cfg, file = mgr.resolve(path)
+                  print('Model',cfg,file.stat().st_size)
+              with PlateRecognizer(model='balanced',model_dir=tmp,offline=True,device='cpu',recognition_threshold=0) as r:
+                  for part in (r.detector,r.ocr):
+                      net = part.net.load()
+                      print('Graph',[(v.name,v.shape,v.type) for v in net.get_inputs()+net.get_outputs()])
+                  for i,image in enumerate(images,1):
+                      t = time.perf_counter()
+                      results = r.recognize(image)
+                      print('Public example',i,round((time.perf_counter()-t)*1000,1),'ms',[(p.text,p.bbox,round(p.confidence,3)) for p in results])
+                  groups = r.recognize_batch(images)
+                  print('Batch sizes',list(map(len,groups)))
+                  assert all(groups), 'Missing detection on public examples'
+          PY
