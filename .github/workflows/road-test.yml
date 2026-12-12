@@ -2,7 +2,7 @@ name: Road sample integration
 on:
   workflow_dispatch:
   push:
-    branches: ['road-*', '*/road-*', 'AnatoliiRavkov-patch-*']
+    branches: [road-inference]
 permissions:
   contents: read
 jobs:
@@ -27,12 +27,12 @@ jobs:
           from platevision.model_manager import ModelManager
           from PIL import Image
           from io import BytesIO
-          from pathlib import Path
+          import statistics
           def fetch(url):
               with urlopen(url,timeout=30) as response:
                   return response.read()
           upstream = 'ria-com/nomeroff-net'
-          revision = json.loads(fetch(f'https://api.github.com/repos/{upstream}/commits/master'))['sha']
+          revision = '0a9626d60d1c8c284a004d81a94a1855266e1f01'
           print('Reference revision',revision)
           images = []
           for i in (1,2):
@@ -40,13 +40,15 @@ jobs:
               raw = fetch(url)
               print('Sample',i,Image.open(BytesIO(raw)).size,hashlib.sha256(raw).hexdigest())
               images.append(raw)
-          with tempfile.TemporaryDirectory() as tmp:
+          for profile in ('nano','balanced','accurate'):
+              print('Profile',profile)
+              tmp = tempfile.mkdtemp()
               mgr = ModelManager(tmp,auto_download=True)
-              paths = mgr.upstream('balanced',trust_first_download=True)
+              paths = mgr.upstream(profile,trust_first_download=True)
               for path in paths:
                   cfg, file = mgr.resolve(path)
-                  print('Model',cfg,file.stat().st_size)
-              with PlateRecognizer(model='balanced',model_dir=tmp,offline=True,device='cpu',recognition_threshold=0) as r:
+                  print('Weight',file.name,cfg['sha256'],file.stat().st_size)
+              with PlateRecognizer(model=profile,model_dir=tmp,offline=True,device='cpu') as r:
                   for part in (r.detector,r.ocr):
                       net = part.net.load()
                       print('Graph',[(v.name,v.shape,v.type) for v in net.get_inputs()+net.get_outputs()])
@@ -56,5 +58,15 @@ jobs:
                       print('Public example',i,round((time.perf_counter()-t)*1000,1),'ms',[(p.text,p.bbox,round(p.confidence,3)) for p in results])
                   groups = r.recognize_batch(images)
                   print('Batch sizes',list(map(len,groups)))
-                  assert all(groups), 'Missing detection on public examples'
+                  expected = [{'AC4921CB'},{'JJF509','RP70012'}]
+                  print('Exact matches', [len({p.text for p in g} & e) for g,e in zip(groups,expected)])
+                  if profile=='balanced':
+                      assert [{p.text for p in g} for g in groups] == expected
+                  durations = []
+                  for rep in range(10):
+                      for raw in images:
+                          t = time.perf_counter()
+                          r.recognize(raw)
+                          durations.append((time.perf_counter()-t)*1000)
+                  print('Warm mean and median ms',statistics.mean(durations),statistics.median(durations))
           PY
