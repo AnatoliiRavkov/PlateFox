@@ -1,4 +1,7 @@
-# PlateFox 0.1.0a3 (unreleased)
+# PlateFox 0.2.0rc1 (release candidate)
+Five pinned Ukrainian profiles, verified offline import, shared asset caching and Pillow image input.
+
+# PlateFox 0.1.0a3
 Renamed the distribution, CLI and Python package to platefox. Legacy platevision entry points and cache paths remain supported. Added experimental dual-format Ukrainian OCR for local weights.
 
 # 0.1.0a2

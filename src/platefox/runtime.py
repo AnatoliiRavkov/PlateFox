@@ -4,7 +4,7 @@ from threading import Lock
 import numpy as np
 import onnxruntime as ort
 
-PROVIDERS = dict(cuda="CUDA", directml="Dml", coreml="CoreML", openvino="OpenVINO", cpu="CPU")
+PROVIDERS = {"cuda": "CUDA", "directml": "Dml", "coreml": "CoreML", "openvino": "OpenVINO", "cpu": "CPU"}
 LOG = logging.getLogger(__name__)
 
 

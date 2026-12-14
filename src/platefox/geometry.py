@@ -68,17 +68,17 @@ class PlateRectifier:
             a,c,e,f = np.linalg.norm(pts-np.roll(pts,1,axis=0),axis=1)
             w,h = round(max(c,f)),round(max(a,e))
             if 1 < min(w,h) and max(w,h) <= 3*max(im.size):
-                dst = np.float32([[0,0],[w-1,0],[w-1,h-1],[0,h-1]])
+                dst = np.asarray([[0,0],[w-1,0],[w-1,h-1],[0,h-1]], dtype=np.float32)
                 try:
                     import cv2
                 except ImportError:
-                    rows = []
+                    rows: list[list[float]] = []
                     for x0,y0 in dst:
                         u,v = pts[len(rows)//2]
                         rows.extend([[x0,y0,1,0,0,0,-u*x0,-u*y0],
                                      [0,0,0,x0,y0,1,-v*x0,-v*y0]])
                     coeff = np.linalg.solve(rows,pts.ravel())
-                    return im.transform((w,h),Image.Transform.PERSPECTIVE,coeff,Image.Resampling.BILINEAR)
+                    return im.transform((w,h),Image.Transform.PERSPECTIVE,coeff.tolist(),Image.Resampling.BILINEAR)
                 mat = cv2.getPerspectiveTransform(pts,dst)
                 return Image.fromarray(cv2.warpPerspective(np.asarray(im),mat,(w,h)))
         return im.crop((max(0,x-dx),max(0,y-dy),min(im.width,r+dx),min(im.height,b+dy)))

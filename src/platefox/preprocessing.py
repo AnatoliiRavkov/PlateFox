@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageEnhance, ImageOps
 
-Source = str | Path | bytes | np.ndarray
+Source = str | Path | bytes | np.ndarray | Image.Image
 
 
 def recover_frame(frame):
@@ -42,6 +42,8 @@ def read_bgr(source: Source) -> np.ndarray:
         if source.ndim != 3 or source.shape[2] not in (3, 4):
             raise ValueError("Expected BGR or BGRA")
         return source if source.shape[2] == 3 else cv2.cvtColor(source, cv2.COLOR_BGRA2BGR)
+    if isinstance(source, Image.Image):
+        return cv2.cvtColor(np.asarray(read(source)), cv2.COLOR_RGB2BGR)
     data = source if isinstance(source, bytes) else Path(source).read_bytes()
     if not data:
         raise ValueError("Empty image")
@@ -87,6 +89,10 @@ def read(source: Source) -> Image.Image:
         except ImportError:
             return Image.fromarray(source[:, :, 2::-1])
         return Image.fromarray(cv2.cvtColor(source, cv2.COLOR_BGR2RGB))
+    if isinstance(source, Image.Image):
+        if min(source.size) == 0:
+            raise ValueError("Empty image")
+        return ImageOps.exif_transpose(source).convert("RGB")
     with Image.open(BytesIO(source) if isinstance(source, bytes) else source) as im:
         return ImageOps.exif_transpose(im).convert("RGB")
 

@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import overload
-from time import perf_counter
 from threading import Event
+from time import perf_counter
+from typing import overload
 
 import numpy as np
 from PIL import ImageDraw
@@ -10,7 +10,7 @@ from .detector import PlateDetector
 from .geometry import PlateRectifier
 from .model_manager import BUILTIN, ModelManager
 from .ocr import PlateOCR
-from .preprocessing import read, read_bgr, Source, enhance
+from .preprocessing import Source, enhance, read, read_bgr
 from .runtime import Network
 from .types import Detection, PlateResult
 from .validator import PlateValidator
@@ -34,6 +34,28 @@ class PlateRecognizer:
                  field_ocr_manifest: str | Path | None=None,
                  field_candidates: int | None=None, three_row_retry: bool=False,
                  ua_1995_manifest: str | Path | None=None):
+        from .hub import PROFILES
+        manager = ModelManager(model_dir,offline,auto_download)
+        if isinstance(model,str) and model in PROFILES:
+            if any((ua_standard,ua_sequence,ocr_manifest,detector_manifest,secondary_ocr,
+                    ua_1995_manifest,compact_ocr_manifest,field_ocr_manifest)):
+                raise ValueError("Choose a PlateFox profile or explicit model manifests")
+            try:
+                import cv2  # noqa: F401
+            except ImportError as exc:
+                raise ImportError("Install platefox[opencv] for Ukrainian profiles") from exc
+            assets=manager.install_profile(model)
+            detector_manifest=assets["detector"]
+            ocr_manifest=assets.get("modern") or assets["legacy"]
+            preprocessing="opencv"
+            if model=="ua-auto":
+                ua_1995_manifest=assets["legacy"]
+            if model=="ua-accurate":
+                compact_ocr_manifest=assets["compact"]
+                field_ocr_manifest=assets["fields"]
+                adaptive_zoom=three_row_retry=True
+                field_candidates=6 if field_candidates is None else field_candidates
+                zoom_threshold=.25 if zoom_threshold==.1 else zoom_threshold
         if three_row_retry and field_ocr_manifest is None:
             raise ValueError("three_row_retry requires field_ocr_manifest")
         self.three_row_retry = three_row_retry
@@ -52,7 +74,6 @@ class PlateRecognizer:
             raise ValueError("Choose one single-line UA OCR model")
         self.recover = recover
         self.ua_stacked = ua_stacked
-        manager = ModelManager(model_dir,offline,auto_download)
         self._letter_args = (BUILTIN/"ua_letters.json",manager,device,
                              intra_op_num_threads,inter_op_num_threads)
         self.ua_cyrillic = ua_cyrillic
@@ -63,7 +84,7 @@ class PlateRecognizer:
         elif model=="synthetic":
             paths = [BUILTIN/"region.json",BUILTIN/"glyph.json"]
         elif isinstance(model,(tuple,list)):
-            paths = model
+            paths = list(model)
         elif Path(model).is_dir():
             paths = [Path(model)/name for name in ("detector.json","ocr.json")]
         else:

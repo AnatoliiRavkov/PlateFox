@@ -1,5 +1,6 @@
 import pytest
-from benchmarks.evaluate import evaluate, distance
+
+from benchmarks.evaluate import distance, evaluate
 
 
 def test_metrics():

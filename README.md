@@ -1,4 +1,4 @@
-# PlateFox 0.1.0a3
+# PlateFox 0.2.0rc1
 
 PlateVision is now PlateFox. Install this preview from source in a fresh environment. The old Python imports and CLI still work. Avoid installing both distributions in one environment.
 
@@ -302,3 +302,4 @@ Run train_detector.cmd --pilot for a smoke run or train_detector.cmd for 30 epoc
 
 Detector v2: run train_detector_v2.cmd after training v1. It reads local/detection/full/state.pt, downloads source ranges again for a separate 512-square cache and fine-tunes for 12 epochs. Budget approximately 10.6 GB of traffic and 5 GB of storage, plus free space for normal system operation. Restart to resume. The --pilot option is separate. Full output is local/detection-v2/full/detector.json for --detector-manifest. Use with --ocr-manifest local/cnn-v4/ocr-perspective.json.
 PlateRecognizer(adaptive_zoom=True) retries one weak narrow detection per frame at double scale. Requires a detector exposing low scores. Skipped with explicit tiles, region decoder or detection_threshold <= 0.1. Disabled by default due to extra latency and false positives. See BENCHMARK.md.
+See [Model Hub](docs/model-hub.md) for local Ukrainian profile installation, verification and usage.

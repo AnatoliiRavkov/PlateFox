@@ -2,11 +2,12 @@
 
 
 def test_package_aliases():
+    import platevision.ocr
+    from platevision.types import PlateResult
+
     import platefox
     import platefox.ocr
     import platevision
-    import platevision.ocr
-    from platevision.types import PlateResult
 
     assert platevision.__version__ == platefox.__version__
     assert platevision.PlateRecognizer is platefox.PlateRecognizer

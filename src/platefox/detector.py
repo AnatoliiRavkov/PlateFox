@@ -1,7 +1,7 @@
 import numpy as np
 
 from .geometry import letterbox
-from .preprocessing import spans, plate_features, bgr_tensor
+from .preprocessing import bgr_tensor, plate_features, spans
 from .runtime import tensor
 from .types import Detection
 
@@ -191,10 +191,9 @@ class PlateDetector:
                 if score>=self.threshold:
                     results[i].append(Detection(params,score))
                 continue
-            x,y,px,py,sx,sy = params
-            w,h = sizes[i]
-
-            def inverse(a,b):
+            def inverse(a,b,transform=params,extent=sizes[i]):
+                x,y,px,py,sx,sy = transform
+                w,h = extent
                 return (float(np.clip(x+(a-px)/sx,0,w)),float(np.clip(y+(b-py)/sy,0,h)))
 
             for box,score,points in rows(out):

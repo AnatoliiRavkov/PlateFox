@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from platefox.detector import iou, nms
-from platefox.geometry import letterbox, order, PlateRectifier
+from platefox.geometry import PlateRectifier, letterbox, order
 from platefox.model_manager import ModelManager
 from platefox.ocr import beam_search, decode
 from platefox.preprocessing import read

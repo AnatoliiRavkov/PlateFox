@@ -10,6 +10,7 @@ import onnxruntime as ort
 
 from . import PlateRecognizer, __version__
 from .benchmark import measure
+from .hub import PROFILES, catalog
 from .model_manager import BUILTIN, ModelManager
 from .preprocessing import read
 from .stream import video
@@ -78,20 +79,38 @@ def main(argv=None):
     p = sub.add_parser("models")
     p.add_argument("--model-dir",type=Path)
     p.add_argument("--trust-first-download",action="store_true",help=argparse.SUPPRESS)
+    p.add_argument("--from-dir",type=Path,help="Import pinned PlateFox weights from local files")
     p.add_argument("action",choices=["list","download","verify","info","clear"])
-    p.add_argument("profile",nargs="?",default="synthetic",choices=["nano","balanced","accurate","synthetic"])
+    p.add_argument("profile",nargs="?",default="synthetic",choices=["nano","balanced","accurate","synthetic",*PROFILES])
     a = parser.parse_args(argv)
     if a.cmd=="models":
         manager = ModelManager(a.model_dir,auto_download=a.action=="download")
         if a.action=="list":
-            print("synthetic (bundled), nano, balanced, accurate (experimental)")
+            print("synthetic (bundled), nano, balanced, accurate (external)")
+            for name in PROFILES:
+                print(name, sum(c["bytes"] for c in catalog(name).values()), "bytes")
             return
         if a.action=="clear" and a.profile=="synthetic":
             parser.error("Bundled assets are read-only. Specify a cached profile.")
-        paths = [BUILTIN/"region.json",BUILTIN/"glyph.json"] if a.profile=="synthetic" else manager.upstream(a.profile,a.trust_first_download)
+        if a.from_dir and (a.action!="download" or a.profile not in PROFILES):
+            parser.error("--from-dir requires download and a PlateFox UA profile")
+        if a.profile in PROFILES:
+            if a.action=="info":
+                print(json.dumps(catalog(a.profile),indent=2))
+                return
+            if a.action=="clear":
+                paths=[manager.root/a.profile/(role+".json") for role in PROFILES[a.profile]]
+                paths=[path for path in paths if path.is_file()]
+            else:
+                paths=list(manager.install_profile(a.profile,a.from_dir).values())
+        else:
+            paths = [BUILTIN/"region.json",BUILTIN/"glyph.json"] if a.profile=="synthetic" else manager.upstream(a.profile,a.trust_first_download)
         for path in paths:
             if a.action=="clear":
-                cfg = json.loads(path.read_text())
+                if a.profile in PROFILES:
+                    cfg = catalog(a.profile)[path.stem]
+                else:
+                    cfg = json.loads(path.read_text())
                 file = manager.root/cfg["sha256"]/cfg["file"]
                 if file.resolve().parent.parent != manager.root.resolve() or file.suffix!=".onnx":
                     raise ValueError("Invalid cache path")
@@ -125,13 +144,18 @@ def main(argv=None):
                 cv = cv2.__version__
             except ImportError:
                 cv = None
-            for part in (r.detector,r.ocr):
-                session = part.net.load()
+            nets=[r.detector.net,r.ocr.net,r.compact_net,r.field_net]
+            if r.ocr.legacy:
+                nets.append(r.ocr.legacy.net)
+            for net in nets:
+                if net is None:
+                    continue
+                session = net.load()
                 shape = [x if isinstance(x,int) else 1 for x in session.get_inputs()[0].shape[1:]]
-                list(part.net.run([np.zeros(shape)]))
-            print(json.dumps(dict(python=sys.version,os=platform.platform(),arch=platform.machine(),
-                                  ort=ort.__version__,opencv=cv,providers=ort.get_available_providers(),
-                                  models="SHA256 and inference OK")))
+                list(net.run([np.zeros(shape)]))
+            print(json.dumps({"python": sys.version,"os": platform.platform(),"arch": platform.machine(),
+                                  "ort": ort.__version__,"opencv": cv,"providers": ort.get_available_providers(),
+                                  "models": "SHA256 and inference OK"}))
         elif a.cmd=="benchmark":
             image = a.image or np.zeros((1080,1920,3),np.uint8)
             print(json.dumps(measure(r,image,a.runs) | {"input":"file" if a.image else "blank 1080p"}))

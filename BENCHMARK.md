@@ -434,3 +434,6 @@ Reuse predictions by crop index and pixel rectangle in blocks of 32, discarding 
 
 ### Automatic Ukrainian format selection
 Run python -m benchmarks.ua_formats with local research weights. AUTO.RIA original single-line test crops. Modern 2025 archive filtered by cached test hashes, 2056 tested, 2051 returned, 1994 correct formats, 1938 exact (94.26%). UA-1995 same 2088 as above, 2082 returned, 2077 correct formats, 2029 exact (97.17%). Total 4071/4144 correct formats and 3967/4144 exact. Rejects counted as misses. Separate from compact frames. Tested both whole-row confidence and prefix margin on these sets, so further evaluation needs new data. Both OCRs run, latency unmeasured. Legacy alone got seven more exact than auto on the old set. 102 tests passed, 12 skipped. Local version only.
+
+## PlateFox local Model Hub smoke test
+First ten samples from each cited iterator. Modern test crops via benchmarks.ua_formats.modern yielded 8/10 ua-nano, 9/10 ua-balanced and 9/10 ua-auto. UA-1995 validation crops via benchmarks.ua1995_views.validation yielded 10/10 for ua-auto and ua-1995. First ten development photos via benchmarks.ua_originals.samples yielded 10/10 for ua-accurate, requiring exact canonical text and IoU >= 0.5. Small functional checks only. No combined accuracy estimate.
