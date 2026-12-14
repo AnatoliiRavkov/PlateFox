@@ -1,0 +1,33 @@
+{
+  "version": "1",
+  "schema": 1,
+  "source": "training/train_ua_standard.py",
+  "license": "MIT",
+  "file": "ua_standard.onnx",
+  "sha256": "9f74f72524398aaf5a147b0ce1c46a7e1b79fc70fc8bf517bdf515e5f75373af",
+  "size": [
+    14,
+    20
+  ],
+  "layout": "NF",
+  "color": "GRAY",
+  "scale": 0.00392156862745098,
+  "input": "input",
+  "outputs": [
+    "output"
+  ],
+  "format": "probabilities",
+  "alphabet": "ABCEHIKMOPTX0123456789",
+  "decoder": "ua_standard",
+  "training_fonts": {
+    "oswald": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817",
+    "roboto": "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134",
+    "notosans": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+  },
+  "train_count": 10560,
+  "seed": 811,
+  "slots": "LLDDDDLL",
+  "letter_count": 12,
+  "extra": "OpenCV Hershey Simplex and procedural flat-top threes",
+  "stroke_seed": 803
+}

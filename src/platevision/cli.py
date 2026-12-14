@@ -41,8 +41,23 @@ def main(argv=None):
     for name in ("recognize","stream","video","benchmark","doctor"):
         p = sub.add_parser(name)
         p.add_argument("--model",default="synthetic")
+        p.add_argument("--model-dir",type=Path)
         p.add_argument("--country",default="auto")
         p.add_argument("--device",default="auto")
+        p.add_argument("--preprocessing",choices=["pillow","opencv"],default="pillow")
+        p.add_argument("--ua-stacked",action="store_true",help="Retry compact numeric-first plates")
+        ua = p.add_mutually_exclusive_group()
+        ua.add_argument("--ocr-manifest",type=Path,help="Use a local OCR JSON manifest with the selected detector")
+        p.add_argument("--detector-manifest",type=Path,help="Use a local detector JSON manifest")
+        p.add_argument("--secondary-ocr",type=Path,help="Retry weak UA CNN rows with a second local manifest")
+        p.add_argument("--refine-corners",action="store_true",help="Estimate missing corners from plate contours")
+        p.add_argument("--corner-model",type=Path,help="Local corner regressor manifest")
+        p.add_argument("--multiscale",action="store_true",help="Combine full-frame and tiled detection")
+        ua.add_argument("--ua-standard",action="store_true",help="Use experimental UA LLDDDDLL single-row OCR")
+        ua.add_argument("--ua-sequence",action="store_true",help="Read a whole standard UA row without character segmentation")
+        p.add_argument("--recover",action="store_true",help="Retry empty frames with exposure correction, deblurring and tiles")
+        p.add_argument("--ua-cyrillic",action="store_true",help="Try Cyrillic lower pair on compact numeric-first plates")
+        p.add_argument("--threads",type=int,default=1)
         if name in ("recognize","video","stream"):
             p.add_argument("source")
         if name in ("video","recognize"):
@@ -50,18 +65,23 @@ def main(argv=None):
         if name=="stream":
             p.add_argument("--fps",type=float,default=5.)
         if name=="recognize":
+            mode = p.add_mutually_exclusive_group()
+            mode.add_argument("--cropped",action="store_true",help="Skip detection and read a plate crop")
+            mode.add_argument("--ua-word",action="store_true",help="Input is a cropped Ukrainian letters-only plate")
+            mode.add_argument("--ua-mixed",action="store_true",help="Input is a cropped Ukrainian word with digits")
             p.add_argument("--annotate",type=Path)
             p.add_argument("--crops",type=Path)
         if name=="benchmark":
             p.add_argument("--image")
             p.add_argument("--runs",type=int,default=30)
     p = sub.add_parser("models")
-    p.add_argument("--trust-first-download",action="store_true")
+    p.add_argument("--model-dir",type=Path)
+    p.add_argument("--trust-first-download",action="store_true",help=argparse.SUPPRESS)
     p.add_argument("action",choices=["list","download","verify","info","clear"])
     p.add_argument("profile",nargs="?",default="synthetic",choices=["nano","balanced","accurate","synthetic"])
     a = parser.parse_args(argv)
     if a.cmd=="models":
-        manager = ModelManager(auto_download=a.action=="download")
+        manager = ModelManager(a.model_dir,auto_download=a.action=="download")
         if a.action=="list":
             print("synthetic (bundled), nano, balanced, accurate (experimental)")
             return
@@ -85,6 +105,17 @@ def main(argv=None):
                 print(json.dumps(cfg) if a.action=="info" else f"{file.name} OK")
         return
     with PlateRecognizer(model=a.model,device=a.device,country=a.country,
+                         ua_cyrillic=a.ua_cyrillic,
+                         ua_standard=a.ua_standard,
+                         ua_sequence=a.ua_sequence,
+                         ocr_manifest=a.ocr_manifest,
+                         detector_manifest=a.detector_manifest,
+                         secondary_ocr=a.secondary_ocr,
+                         refine_corners=a.refine_corners,multiscale=a.multiscale,
+                         corner_model=a.corner_model,
+                         recover=a.recover,
+                         model_dir=a.model_dir,
+                         preprocessing=a.preprocessing,intra_op_num_threads=a.threads,ua_stacked=a.ua_stacked,
                          return_crop=bool(getattr(a,"crops",None))) as r:
         if a.cmd=="doctor":
             try:
@@ -119,7 +150,14 @@ def main(argv=None):
                 if p.suffix.lower() in (".png",".jpg",".jpeg",".bmp",".webp",".tiff"))
             rows = []
             for path in files:
-                results = r.recognize(path)
+                if a.cropped:
+                    plate = r.recognize_plate(path)
+                    results = [plate] if plate else []
+                elif a.ua_word or a.ua_mixed:
+                    word = r.recognize_ua_word(path,digits=a.ua_mixed)
+                    results = [word] if word else []
+                else:
+                    results = r.recognize(path)
                 rows.extend(dict(image=str(path),**item.to_dict()) for item in results)
                 if a.annotate:
                     target = a.annotate/path.name if root.is_dir() else a.annotate

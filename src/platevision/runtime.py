@@ -28,6 +28,7 @@ class Network:
         self.cfg, self.path = manager.resolve(manifest)
         self.name = provider(device)
         self.intra, self.inter = intra, inter
+        self.allow_spinning = True
         self.session = None
         self.mutex = Lock()
 
@@ -38,6 +39,8 @@ class Network:
                 opts = ort.SessionOptions()
                 opts.intra_op_num_threads = self.intra
                 opts.inter_op_num_threads = self.inter
+                if not self.allow_spinning:
+                    opts.add_session_config_entry("session.intra_op.allow_spinning","0")
                 opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
                 if self.name == "DmlExecutionProvider":
                     opts.enable_mem_pattern = False
@@ -63,7 +66,10 @@ class Network:
         for i in range(0, len(items), step):
             group = items[i:i+step]
             n = len(group)
-            batch = np.stack(group + [group[-1]]*(step-n if fixed else 0)).astype(dtype,copy=False)
+            if n == 1 and (not fixed or step == 1):
+                batch = np.ascontiguousarray(group[0], dtype=dtype)[None]
+            else:
+                batch = np.stack(group + [group[-1]]*(step-n if fixed else 0)).astype(dtype,copy=False)
             outputs = session.run(self.cfg.get("outputs"), {self.cfg.get("input") or inp.name:batch})
             for j in range(n):
                 if len(outputs)==1 and outputs[0].ndim==2 and outputs[0].shape[-1]==7:

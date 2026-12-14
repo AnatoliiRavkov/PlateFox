@@ -15,7 +15,7 @@ The fitting procedure learns output weights using regularized least squares. Sof
 
 ## Optional research profiles
 
-[Detector registry](https://github.com/ankandrew/open-image-models/blob/main/open_image_models/detection/core/hub.py) and [release](https://github.com/ankandrew/open-image-models/releases/expanded_assets/assets). YOLOv9-t end-to-end, letterboxed NCHW RGB float [0,1], [packed predictions](https://github.com/ankandrew/open-image-models/blob/main/open_image_models/detection/core/yolo_v9/postprocess.py) with batch index, xyxy, class and confidence. No landmarks. [OCR registry](https://github.com/ankandrew/fast-plate-ocr/blob/master/fast_plate_ocr/inference/hub.py) and [assets](https://github.com/ankandrew/fast-plate-ocr/releases/expanded_assets/arg-plates). Compact convolutional transformer, fixed padded slots, runtime reads the associated YAML for alphabet, dimensions and color. Sizes below are rounded release figures.
+[Detector registry](https://github.com/ankandrew/open-image-models/blob/main/open_image_models/detection/core/hub.py) and [release](https://github.com/ankandrew/open-image-models/releases/expanded_assets/assets). YOLOv9-t end-to-end, letterboxed NCHW RGB float [0,1], [packed predictions](https://github.com/ankandrew/open-image-models/blob/main/open_image_models/detection/core/yolo_v9/postprocess.py) with batch index, xyxy, class and confidence. No landmarks. [OCR registry](https://github.com/ankandrew/fast-plate-ocr/blob/master/fast_plate_ocr/inference/hub.py) and [assets](https://github.com/ankandrew/fast-plate-ocr/releases/expanded_assets/arg-plates). Compact convolutional transformer, fixed padded slots, the verified v1 alphabet, dimensions and color are pinned in profile_configs. Sizes below are rounded release figures.
 
 |Profile|Detector MB|OCR MB|Total MB|
 |---|---|---|---|
@@ -23,7 +23,7 @@ The fitting procedure learns output weights using regularized least squares. Sof
 |balanced|512, 7.44|CCT XS v1 global, 2.02|9.46|
 |accurate|640, 7.47|CCT S v1 global, 7.27|14.74|
 
-These are candidates only. Neither inference nor byte-level verification was possible in the restricted shell. OCR and YAML hashes are pinned from GitHub. Detector assets predate published release hashes. First-use trust is explicit. Review the license for the exact file before downloading. [Open Image Models](https://github.com/ankandrew/open-image-models/blob/main/LICENSE), [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr/blob/master/LICENSE) and [fast-alpr](https://github.com/ankandrew/fast-alpr/blob/master/LICENSE) use MIT code licenses. We have not established the full chain of rights to checkpoints, base weights or training data. They are excluded from distributions. Fast-ALPR provides a useful reference for interchangeable detection and OCR stages.
+The five binary release assets were verified first in [GitHub Actions](https://github.com/AnatoliiRavkov/PlateVision/actions/runs/48959236593) and downloaded independently on Windows. Alpha 2 pins those digests before inference. These hashes establish file identity only. Review the license for the exact file before downloading. [Open Image Models](https://github.com/ankandrew/open-image-models/blob/main/LICENSE), [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr/blob/master/LICENSE) and [fast-alpr](https://github.com/ankandrew/fast-alpr/blob/master/LICENSE) use MIT code licenses. We have not established the full chain of rights to checkpoints, base weights or training data. They are excluded from distributions. Fast-ALPR provides a useful reference for interchangeable detection and OCR stages.
 
 ## Alternatives
 
@@ -39,4 +39,137 @@ These are candidates only. Neither inference nor byte-level verification was pos
 * [UFPR-ALPR](https://web.inf.ufpr.br/vri/databases/ufpr-alpr/license-agreement/) covers Brazil. Academic, noncommercial access conditions exclude routine commercial training.
 * [AOLP](https://doi.org/10.1109/TITS.2012.2207071) concerns Taiwan. No confirmed redistribution license here.
 
-No external dataset has been downloaded. All synthetic examples are test inputs and do not establish geographic accuracy.
+Two public reference JPEGs from Nomeroff Net were fetched for integration testing only. Neither images nor external weights are included. All synthetic examples are test inputs and do not establish geographic accuracy.
+
+
+## UA road evaluation and calibration
+
+[Nomeroff Net example data](https://github.com/ria-com/nomeroff-net/tree/0a9626d60d1c8c284a004d81a94a1855266e1f01/data/examples)
+provides the single-line and multiline benchmark photos and accuracy JSON.
+See benchmarks/ua_samples.json for input SHA256 pins. Use locally only.
+Independent redistribution rights for the photos and labels are unverified.
+Two earlier road smoke photos with brightness factors 1, 0.65 and 1.2
+calibrate static U8/S8 Conv QDQ. The evaluator excludes calibration hashes
+and labels, removing 18.jpeg. Shared cameras, sequences and overlap with
+third-party model training cannot be ruled out. Neither the photos nor
+derived weights are distributed. Conversion does not grant new rights.
+
+
+## Ukrainian lower pair
+
+ua_letters.onnx is an original MIT model trained locally with 6,336 generated
+glyphs. No photos used for fitting. 280 pixel features, 512 random ReLU
+units and ridge regression, 33 uppercase letters. Fonts are SIL OFL 1.1
+and are not bundled. Download the upright variable TTFs from
+[Oswald](https://github.com/google/fonts/tree/main/ofl/oswald),
+[Roboto](https://github.com/google/fonts/tree/main/ofl/roboto) and
+[IBM Plex Sans](https://github.com/google/fonts/tree/main/ofl/ibmplexsans)
+into local/fonts as oswald.ttf, roboto.ttf and ibmplexsans.ttf.
+Run `python -m training.train_cyrillic` to check the pinned hashes, fit
+in local/ua_model and test the exported model on the third font only.
+
+
+## Additional fixtures
+
+[Motorcycle photographs](https://github.com/ria-com/nomeroff-net/tree/0a9626d60d1c8c284a004d81a94a1855266e1f01/blog/images/2lines-detection/src)
+and [plate illustrations](https://github.com/ria-com/nomeroff-net/tree/0a9626d60d1c8c284a004d81a94a1855266e1f01/data/dataset/OptionsDetector/numberplate_options_example/test/img)
+are downloaded only on request. SHA256 pins in benchmarks/ua_extra.py.
+Photograph references come from filenames. The illustration was read manually.
+No redistribution rights assumed. No training uses these files.
+
+
+## Mixed Ukrainian model
+
+ua_mixed.onnx (663,994 bytes, MIT) is trained locally on 12,384 synthetic
+glyphs using the same pipeline plus [Noto Sans](https://github.com/google/fonts/tree/main/ofl/notosans).
+Save NotoSans[wdth,wght].ttf as local/fonts/notosans.ttf. For the additional
+synthetic test save [PT Sans](https://github.com/google/fonts/tree/main/ofl/ptsans)
+PT_Sans-Web-Regular.ttf as local/fonts/ptsans.ttf. Both are OFL 1.1 and
+not redistributed. SHA256 checks in training/train_cyrillic.py.
+Run `python -m training.train_cyrillic --mixed`. The packaged manifest
+records training font hashes, sample count, seed and weight digest.
+
+
+## Standard Ukrainian OCR
+
+ua_standard.onnx (194,277 bytes, MIT) is an original 280?160?22 dense
+classifier trained from scratch with momentum SGD on 10,560 generated
+isolated glyphs. No photographs or complete registration strings were used
+for weight fitting. Oswald, Roboto and Noto Sans supplied 8,448 samples,
+with another 2,112 from OpenCV Hershey Simplex and procedural flat-top
+threes. The fonts and their provenance are listed above. Seeds and hashes
+are in training/train_ua_standard.py and the packaged manifest.
+Run `python -m training.train_ua_standard` with training dependencies and
+the pinned fonts in local/fonts. Outputs go to local/standard. The benchmark
+uses the packaged copy in src/platevision/models.
+
+
+## Whole-row Ukrainian CNN
+
+ua_sequence.onnx (384,694 bytes, MIT) was trained locally from scratch on
+8,192 unique synthetic strings, seed 18379. No road images used for fitting.
+The source renderer uses Oswald, Roboto and Noto Sans (OFL 1.1 as described
+above), OpenCV Hershey Simplex and procedural strokes. Training includes
+perspective, slant, spacing, Gaussian blur and random spots. Clean plate
+interiors are approximations of the field after rectification.
+
+The graph accepts NCHW grayscale ink strength at 128 by 24. A 24 by 24
+convolution with stride 16 horizontally shares 160 filters across eight
+overlapping fields. ReLU and a pointwise classifier produce 22 logits per
+position. Format masking and softmax return N by 8 by 22 probabilities.
+There is no recurrent or attention layer. Preprocessing estimates the
+bright quadrilateral and tries four spacing patterns and seven shifts.
+
+With the training extra and pinned fonts in local/fonts, run
+`python -m training.train_sequence`. The exporter checks the graph and
+compares a batch of three to the NumPy forward pass. Weights and manifest
+go to local/sequence. The benchmark reads the packaged copy and verifies
+the training label digest before checking overlap.
+
+## AUTO.RIA Numberplate OCR UA Dataset (2025-01-10)
+
+[Official ZIP](https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip)
+from the [dataset index](https://nomeroff.net.ua/datasets/), 8,138,161,484 bytes.
+The embedded license.txt credits ARS Online OU, copyright 2018?2025, and
+states [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Preserve attribution, source, license link and modification notices.
+This finding applies to this archive only.
+
+HTTP 206 range inspection of the ZIP64 directory and CRC-checked sample
+entries (license, one test annotation and one test image). Directory tail
+from offset 8099178210 SHA256 ba65ef5440ae89a41aabd70b07f195715923f71b14bd843c26eb2bb96bad285a
+is not a full-archive hash. Matching filename stems excluding directory
+entries give 123266 train, 2302 val, 2453 test and 122 in 2lines.
+No unmatched stems. No cross-split deduplication or label quality checks yet.
+No data from this archive used for fitting packaged models.
+
+
+training.autoria_train uses the 2025 CC BY 4.0 archive above. Local outputs retain attribution and are not bundled. Filters standard strings and excludes duplicate labels and file hashes, reserving test then validation first. Camera overlap unknown.
+training/train_cnn.py fits a new convolutional reader from scratch using the same filtered AUTO.RIA CC BY 4.0 cache and retained split membership. Local weights only.
+
+
+training.audit_ua found 113813 eligible train rows with 40003 labels, one reserved and eight not retained. training.extra_views admits up to two additional crops per existing training label only. It checks original file and normalized pixel SHA256s. Same AUTO.RIA attribution and license. 31311 more images for 18205 labels. Camera overlap unknown.
+
+
+CNN v3 initializes from local/cnn-v2/state.pt using the same filtered and augmented AUTO.RIA cache. No new sources. Local experiment only.
+
+
+V4 initializes from the local v3 best checkpoint, reuses the same 71305 AUTO.RIA crops and split policy and adds projective and low-resolution augmentation. No additional data.
+
+
+Single annotated detector fixture from https://github.com/ria-com/nomeroff-net/tree/0a9626d60d1c8c284a004d81a94a1855266e1f01/data/dataset/Detector/autoria_numberplate_dataset_example/test with SHA256 pins in benchmarks/geometry_eval.py. Image and annotation not shipped. Redistribution terms unverified.
+
+
+## Detector corner annotations
+
+[AUTO.RIA Numberplate Dataset 2026-01-13](https://nomeroff.net.ua/datasets/autoriaNumberplateDataset-2026-01-13.zip), copyright 2018-2025 ARS Online OU. Low-light contribution by Oleksandr Reikin (WOG). Embedded license.txt states CC BY 4.0 https://creativecommons.org/licenses/by/4.0/. Directory SHA256 in training/corner_data.py. Range extraction checks CRC and retains 96x48 grayscale crops with transformed VIA four-point labels for numberplate regions. Image and crop hashes excluded across splits. Vehicle/camera independence and overlap with other benchmarks are unknown.
+
+
+training/detector_data.py uses the same AUTO.RIA 2026-01-13 detector archive and CC BY 4.0 attribution as the corner experiment. Full images are converted to 320x320 letterboxed grayscale. Four-point numberplate regions with both sides at least three pixels are retained. Others are ignored as targets. Frame and normalized image hashes are reserved across splits, not vehicles or sequences. Local training only.
+
+
+Detector v2 uses the same 2026 AUTO.RIA ZIP, licensing and hash rules as v1. Re-renders 512-square grayscale images directly from originals. Initializes from the best local v1 checkpoint. Random exposure reduction, gamma changes, sensor noise and horizontal blur apply only during training.
+
+### UA-1995 OCR test
+[AUTO.RIA Numberplate OCR UA 1995](https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-1995-2023-02-06.zip), copyright 2018-2023 ARS Online OU, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) per embedded license.txt. Only test crops and labels used, deduplicated and normalized locally. No images shipped. ZIP directory SHA256 pinned in benchmarks/ua1995.py.
+The UA-1995 pilot also uses train and validation crops from the same CC BY 4.0 archive, normalized for transfer learning from local CNN v4. See BENCHMARK.md for exclusions and attribution. Weights remain local.

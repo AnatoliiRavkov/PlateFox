@@ -1,0 +1,32 @@
+{
+  "version": "1",
+  "schema": 1,
+  "source": "training/train_sequence.py",
+  "license": "MIT",
+  "file": "ua_sequence.onnx",
+  "sha256": "bdc2c3c4f1b874111ae170e904a06f38fd2e3694435bc8abe2ef69d993389a06",
+  "size": [
+    128,
+    24
+  ],
+  "layout": "NCHW",
+  "color": "GRAY",
+  "scale": 0.00392156862745098,
+  "input": "image",
+  "outputs": [
+    "prob"
+  ],
+  "format": "probabilities",
+  "decoder": "ua_sequence",
+  "alphabet": "ABCEHIKMOPTX0123456789",
+  "slots": "LLDDDDLL",
+  "train_count": 8192,
+  "seed": 18379,
+  "labels_sha256": "3678c45b7a63e9e88ff61d4c0e464b4924fdb94f3a8befb43456eb44a51b7d19",
+  "training_fonts": {
+    "oswald": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817",
+    "roboto": "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134",
+    "notosans": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+  },
+  "extra": "Hershey Simplex and procedural strokes"
+}

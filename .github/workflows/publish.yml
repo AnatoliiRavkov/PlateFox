@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install build twine pytest av .
+      - run: python -m pip install build twine pytest av opencv-python-headless .
       - run: python -m pytest -q
       - run: python -m build
       - run: python -m twine check --strict dist/*

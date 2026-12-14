@@ -7,6 +7,71 @@ from PIL import Image, ImageEnhance, ImageOps
 Source = str | Path | bytes | np.ndarray
 
 
+def recover_frame(frame):
+    """Lift very dark exposures without modifying the original frame."""
+    import cv2
+    arr = np.asarray(frame)
+    sample = arr[::max(1,arr.shape[0]//100),::max(1,arr.shape[1]//100)]
+    high = float(np.percentile(sample,99))
+    if 0 < high < 95:
+        arr = cv2.convertScaleAbs(arr,alpha=min(5.,215/high))
+    else:
+        return frame
+    return arr if isinstance(frame,np.ndarray) else Image.fromarray(arr)
+
+
+def restore_crop(crop: Image.Image, sigma: float) -> Image.Image:
+    """Approximate inverse Gaussian blur with bounded residual iterations."""
+    import cv2
+    source = np.asarray(crop,dtype=np.float32)
+    estimate = source.copy()
+    for _ in range(12):
+        estimate += source - cv2.GaussianBlur(estimate,(0,0),sigma)
+        np.clip(estimate,0,255,out=estimate)
+    return Image.fromarray(estimate.astype(np.uint8))
+
+
+def read_bgr(source: Source) -> np.ndarray:
+    """Decode with OpenCV, keeping native BGR video frames without copying."""
+    import cv2
+    if isinstance(source, np.ndarray):
+        if source.dtype != np.uint8 or not source.size:
+            raise ValueError("Expected nonempty uint8 image")
+        if source.ndim == 2:
+            return cv2.cvtColor(source, cv2.COLOR_GRAY2BGR)
+        if source.ndim != 3 or source.shape[2] not in (3, 4):
+            raise ValueError("Expected BGR or BGRA")
+        return source if source.shape[2] == 3 else cv2.cvtColor(source, cv2.COLOR_BGRA2BGR)
+    data = source if isinstance(source, bytes) else Path(source).read_bytes()
+    if not data:
+        raise ValueError("Empty image")
+    frame = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if frame is None:
+        raise ValueError("Could not decode image")
+    return frame
+
+
+def bgr_tensor(frame: np.ndarray, cfg: dict):
+    """Resize BGR first, then pack directly into a contiguous CHW tensor."""
+    import cv2
+    h, w = frame.shape[:2]
+    tw, th = cfg["size"]
+    ratio = min(tw / w, th / h)
+    rw, rh = max(1, round(w * ratio)), max(1, round(h * ratio))
+    x, y = (tw - rw) // 2, (th - rh) // 2
+    resized = cv2.resize(frame, (rw, rh), interpolation=cv2.INTER_LINEAR)
+    if cfg["color"]=="GRAY":
+        blob=np.full((1,th,tw),114*cfg["scale"],dtype=np.float32)
+        gray=cv2.cvtColor(resized,cv2.COLOR_BGR2GRAY)
+        np.multiply(gray,np.float32(cfg["scale"]),out=blob[0,y:y+rh,x:x+rw])
+        return blob,(x,y,rw/w,rh/h)
+    blob = np.full((3, th, tw), 114 * cfg["scale"], dtype=np.float32)
+    pixels = resized[:, :, ::-1] if cfg["color"] == "RGB" else resized
+    np.multiply(pixels.transpose(2, 0, 1), np.float32(cfg["scale"]),
+                out=blob[:, y:y + rh, x:x + rw])
+    return blob, (x, y, rw / w, rh / h)
+
+
 def read(source: Source) -> Image.Image:
     """Decode an encoded image or uint8 OpenCV BGR array to RGB."""
     if isinstance(source, np.ndarray):
@@ -16,7 +81,12 @@ def read(source: Source) -> Image.Image:
             return Image.fromarray(source).convert("RGB")
         if source.ndim != 3 or source.shape[2] not in (3, 4):
             raise ValueError("Expected BGR or BGRA")
-        return Image.fromarray(source[:, :, 2::-1])
+        # Avoid Pillow's slow per-pixel packing of negative-stride channel views.
+        try:
+            import cv2
+        except ImportError:
+            return Image.fromarray(source[:, :, 2::-1])
+        return Image.fromarray(cv2.cvtColor(source, cv2.COLOR_BGR2RGB))
     with Image.open(BytesIO(source) if isinstance(source, bytes) else source) as im:
         return ImageOps.exif_transpose(im).convert("RGB")
 

@@ -10,7 +10,7 @@ from .detector import PlateDetector
 from .geometry import PlateRectifier
 from .model_manager import BUILTIN, ModelManager
 from .ocr import PlateOCR
-from .preprocessing import read, Source, enhance
+from .preprocessing import read, read_bgr, Source, enhance
 from .runtime import Network
 from .types import Detection, PlateResult
 from .validator import PlateValidator
@@ -23,20 +23,89 @@ class PlateRecognizer:
                  padding=0., tile_size=None, validate=True, return_crop=False,
                  retry=False, model_dir=None, offline=False, auto_download=False,
                  intra_op_num_threads=1, inter_op_num_threads=1, countries_dir=None,
-                 corner_model=None):
+                 corner_model=None, preprocessing="pillow", ua_stacked: bool=False,
+                 ua_cyrillic: bool=False, recover: bool=False, ua_standard: bool=False,
+                 ua_sequence: bool=False, ocr_manifest: str | Path | None=None,
+                 secondary_ocr: str | Path | None=None, refine_corners: bool=False,
+                 multiscale: bool=False, detector_manifest: str | Path | None=None,
+                 adaptive_zoom: bool=False, compact_ocr_manifest: str | Path | None=None,
+                 zoom_threshold: float=.1, compact_retry: bool=False,
+                 fallback: "PlateRecognizer | None"=None, fallback_threshold: float=.95,
+                 field_ocr_manifest: str | Path | None=None,
+                 field_candidates: int | None=None, three_row_retry: bool=False):
+        if three_row_retry and field_ocr_manifest is None:
+            raise ValueError("three_row_retry requires field_ocr_manifest")
+        self.three_row_retry = three_row_retry
+        if field_candidates is not None and (not isinstance(field_candidates,int) or field_candidates < 1):
+            raise ValueError("field_candidates must be a positive integer")
+        self.field_candidates = field_candidates
+        if not 0 <= fallback_threshold <= 1:
+            raise ValueError("fallback_threshold must be in [0, 1]")
+        self.fallback = fallback
+        self.fallback_threshold = fallback_threshold
+        self.compact_retry = compact_retry
+        self.adaptive_zoom = adaptive_zoom
+        self.refine_corners = refine_corners
+        self.multiscale = multiscale
+        if sum((ua_standard,ua_sequence,ocr_manifest is not None))>1:
+            raise ValueError("Choose one single-line UA OCR model")
+        self.recover = recover
+        self.ua_stacked = ua_stacked
         manager = ModelManager(model_dir,offline,auto_download)
-        if model=="synthetic":
+        self._letter_args = (BUILTIN/"ua_letters.json",manager,device,
+                             intra_op_num_threads,inter_op_num_threads)
+        self.ua_cyrillic = ua_cyrillic
+        self.letters = Network(*self._letter_args) if ua_cyrillic else None
+        self.mixed: Network | None = None
+        if detector_manifest is not None and (ocr_manifest is not None or ua_standard or ua_sequence):
+            paths = [Path(detector_manifest)]
+        elif model=="synthetic":
             paths = [BUILTIN/"region.json",BUILTIN/"glyph.json"]
         elif isinstance(model,(tuple,list)):
             paths = model
         elif Path(model).is_dir():
             paths = [Path(model)/name for name in ("detector.json","ocr.json")]
         else:
-            paths = manager.upstream(model)
+            paths = manager.upstream(model,detector_only=ua_standard or ua_sequence or ocr_manifest is not None)
+        if detector_manifest is not None:
+            paths = [Path(detector_manifest), *paths[1:]]
+        if ocr_manifest is not None:
+            paths = [paths[0],Path(ocr_manifest)]
+        if ua_standard or ua_sequence:
+            paths = [paths[0],BUILTIN/("ua_sequence.json" if ua_sequence else "ua_standard.json")]
         detector, ocr = [Network(path,manager,device,intra_op_num_threads,inter_op_num_threads)
                          for path in paths]
-        self.detector = PlateDetector(detector,detection_threshold,iou_threshold,tile_size)
-        self.ocr = PlateOCR(ocr)
+        self.detector = PlateDetector(detector,detection_threshold,iou_threshold,tile_size,zoom_threshold)
+        if preprocessing not in ("opencv", "pillow"):
+            raise ValueError("Expected preprocessing='pillow' or 'opencv'")
+        cfg = detector.cfg
+        self.fast = (preprocessing == "opencv" and cfg["decoder"] == "end2end"
+                     and cfg["layout"] == "NCHW" and cfg["color"] in ("RGB", "BGR", "GRAY"))
+        secondary = Network(secondary_ocr,manager,device,intra_op_num_threads,inter_op_num_threads) if secondary_ocr else None
+        self.ocr = PlateOCR(ocr,secondary)
+        self.compact_net = None
+        if compact_ocr_manifest is not None:
+            compact = Network(Path(compact_ocr_manifest), manager, device,
+                              intra_op_num_threads, inter_op_num_threads)
+            if ocr.cfg["decoder"] != "ua_cnn" or any(
+                compact.cfg.get(k) != ocr.cfg.get(k)
+                for k in ("decoder", "alphabet", "size", "slots", "preprocessing")
+            ):
+                raise ValueError("Compact OCR requires compatible UA CNN manifests")
+            self.compact_net = compact
+            self.ua_stacked = True
+        self.field_net = None
+        if field_ocr_manifest is not None:
+            field = Network(Path(field_ocr_manifest), manager, device,
+                            intra_op_num_threads, inter_op_num_threads)
+            if (self.compact_net is None or field.cfg["decoder"] != "ua_fields"
+                    or field.cfg["alphabet"] != self.compact_net.cfg["alphabet"]
+                    or field.cfg["size"] != [128, 24] or detector.cfg["format"] != "xyxy_score_tl_tr_br_bl"
+                    or not self.fast):
+                raise ValueError("Field OCR requires OpenCV, a corner detector and compatible compact OCR")
+            self.field_net = field
+            for network in (detector, ocr, self.compact_net, field):
+                network.allow_spinning = False
         self.rectifier = PlateRectifier(padding)
         self.corner_net = Network(corner_model,manager,device,intra_op_num_threads,inter_op_num_threads) if corner_model else None
         self.validator = PlateValidator(country,countries_dir) if validate else None
@@ -52,6 +121,16 @@ class PlateRecognizer:
     def close(self) -> None:
         """Signal streams to stop and release model sessions."""
         self.stop.set()
+        if self.field_net is not None:
+            self.field_net.session = None
+        if self.compact_net is not None:
+            self.compact_net.session = None
+        if self.ocr.secondary is not None:
+            self.ocr.secondary.session = None
+        if self.letters:
+            self.letters.session = None
+        if self.mixed:
+            self.mixed.session = None
         if self.corner_net:
             self.corner_net.session = None
         for component in (self.detector,self.ocr):
@@ -64,18 +143,57 @@ class PlateRecognizer:
     def detect(self, image: Source) -> list[Detection]:
         """Detect plates without running OCR."""
         self._check()
-        return self._detect([read(image)])[0]
+        return self._detect([read_bgr(image) if self.fast else read(image)])[0]
 
-    def _detect(self,frames):
-        groups = self.detector.detect_batch(frames)
+    def _detect(self,frames,detector=None):
+        if self.adaptive_zoom and detector is None:
+            groups = self.detector.detect_zoom(frames)
+        else:
+            groups = (detector or self.detector).detect_batch(frames)
+        if self.multiscale and detector is None:
+            from .detector import nms
+            det = self.detector
+            for i,frame in enumerate(frames):
+                extent = max(frame.shape[:2] if isinstance(frame,np.ndarray) else frame.size)
+                if extent <= max(det.net.cfg["size"]) or det.net.cfg["decoder"]=="region":
+                    continue
+                size = None if det.tile else max(max(det.net.cfg["size"]),round(.5*extent))
+                second = PlateDetector(det.net,det.threshold,det.iou,size)
+                groups[i] = nms(groups[i]+second.detect_batch([frame])[0],det.iou)
         if self.corner_net:
             tasks = [(im,d) for im,group in zip(frames,groups) for d in group if d.corners is None]
             size = self.corner_net.cfg["size"]
-            inputs = [np.asarray(im.crop(d.bbox).convert("L").resize(size)).ravel()/255 for im,d in tasks]
+            cnn = self.corner_net.cfg["layout"]=="NCHW"
+            inputs=[]
+            for im,d in tasks:
+                x,y,r,b = d.bbox
+                crop = read(im[y:b,x:r]) if isinstance(im,np.ndarray) else im.crop(d.bbox)
+                if cnn:
+                    import cv2
+                    gray=cv2.resize(np.asarray(crop.convert("L")),tuple(size),interpolation=cv2.INTER_AREA)
+                    inputs.append(gray.astype(np.float32)[None]/255)
+                else:
+                    inputs.append(np.asarray(crop.convert("L").resize(size)).ravel()/255)
             for (_,d),out in zip(tasks,self.corner_net.run(inputs)):
                 x,y,r,b = d.bbox
                 predicted = np.clip(out[0].reshape(4,2),0,1)
+                if cnn:
+                    from .geometry import order
+                    try:
+                        ordered=order(predicted)
+                    except ValueError:
+                        continue
+                    if not np.allclose(ordered,predicted) or cv2.contourArea(ordered)<.15:
+                        continue
+                    d.contour_estimated=True
                 d.corners = [(float(x+a*(r-x)),float(y+c*(b-y))) for a,c in predicted]
+        if self.refine_corners:
+            from .contours import estimate
+            for frame,group in zip(frames,groups):
+                for d in group:
+                    if d.corners is None:
+                        d.corners = estimate(frame,d.bbox)
+                        d.contour_estimated = d.corners is not None
         return groups
 
     @overload
@@ -98,27 +216,227 @@ class PlateRecognizer:
         results = self._predict([im],[[Detection((0,0,*im.size),1.)]],start)[0]
         return results[0] if results else None
 
+    def recognize_ua_word(self, cropped_plate: Source, *, digits: bool=False) -> PlateResult | None:
+        """Read a Ukrainian single-line crop. Enable digits for mixed text. Requires OpenCV."""
+        from .cyrillic import word_tiles
+        self._check()
+        start = perf_counter()
+        im = read(cropped_plate)
+        tiles = word_tiles(im)
+        if not tiles:
+            return None
+        if digits:
+            if self.mixed is None:
+                self.mixed = Network(BUILTIN/"ua_mixed.json", *self._letter_args[1:])
+            network = self.mixed
+        else:
+            if self.letters is None:
+                self.letters = Network(*self._letter_args)
+            network = self.letters
+        alphabet = network.cfg["alphabet"]
+        rows = [output[0] for output in network.run(tiles)]
+        scores = [float(row.max()) for row in rows]
+        confidence = sum(scores)/len(scores)
+        if confidence < self.threshold or min(scores)<.5:
+            return None
+        text = "".join(alphabet[row.argmax()] for row in rows)
+        alternatives = []
+        if digits:
+            lookalikes = str.maketrans("О0І1З3В8", "0О1І3З8В")
+            for i in np.argsort(scores):
+                row = rows[i]
+                second = row.argsort()[-2]
+                if row[second] >= .1:
+                    alternatives.append(text[:i]+alphabet[second]+text[i+1:])
+                similar = text[i].translate(lookalikes)
+                if similar != text[i]:
+                    alternatives.append(text[:i]+similar+text[i+1:])
+            alternatives = list(dict.fromkeys(alternatives))
+        return PlateResult(text,text,confidence,1.,confidence,None,None,"custom",
+                           (0,0,*im.size),None,scores,alternatives,False,(perf_counter()-start)*1000,
+                           crop=np.asarray(im)[:,:,::-1].copy() if self.return_crop else None)
+
     def recognize_batch(self, images: list[Source]) -> list[list[PlateResult]]:
         """Batch detections and all their crops."""
         self._check()
         start = perf_counter()
-        frames = [read(im) for im in images]
-        return self._predict(frames,self._detect(frames),start)
+        frames = [read_bgr(im) if self.fast else read(im) for im in images]
+        from .preprocessing import recover_frame
+        groups = self._detect(frames)
+        results = self._predict(frames,groups,start)
+        for i,frame in enumerate(frames):
+            if results[i] or not self.recover:
+                continue
+            lifted = recover_frame(frame)
+            if lifted is not frame:
+                frame = lifted
+                groups[i] = self._detect([frame])[0] or groups[i]
+            if groups[i]:
+                results[i] = self._predict([frame],[groups[i]],start,restore=True)[0]
+            det = self.detector
+            if results[i] or det.tile or self.multiscale or det.net.cfg["decoder"]=="region":
+                continue
+            extent = max(frame.shape[:2] if isinstance(frame,np.ndarray) else frame.size)
+            if extent < 320:
+                continue
+            tiled = PlateDetector(det.net,det.threshold,det.iou,round(.6*extent))
+            results[i] = self._predict([frame],self._detect([frame],tiled),start,restore=True)[0]
+        if self.compact_retry:
+            for frame, output in zip(frames, results, strict=True):
+                self._retry_compact(frame, output, start)
+        if self.field_net is not None:
+            from .fields import recover_fields, recover_three_rows
+            for frame, output in zip(frames, results, strict=True):
+                cached = recover_fields(self, frame, output, start)
+                if self.three_row_retry:
+                    recover_three_rows(self, frame, output, start, cached)
+        if self.fallback is not None:
+            self._fallback_batch(images, results, start)
+        return results
 
-    def _predict(self,frames,groups,start):
+    def _fallback_batch(self, images, results, start):
+        """Ask a caller-owned reader only for frames with missing or uncertain results."""
+        from .detector import iou
+
+        indices = [i for i, group in enumerate(results)
+                   if not group or any(p.recognition_confidence < self.fallback_threshold for p in group)]
+        if not indices:
+            return
+        alternatives = self.fallback.recognize_batch([images[i] for i in indices])
+        for i, candidates in zip(indices, alternatives, strict=True):
+            group = results[i]
+            if not group:
+                results[i] = candidates
+            else:
+                remaining = list(candidates)
+                for j, old in enumerate(group):
+                    if old.recognition_confidence >= self.fallback_threshold or not remaining:
+                        continue
+                    k = max(range(len(remaining)), key=lambda k: iou(old.bbox, remaining[k].bbox))
+                    candidate = remaining[k]
+                    if iou(old.bbox, candidate.bbox) >= .5 and candidate.recognition_confidence > old.recognition_confidence:
+                        group[j] = remaining.pop(k)
+            for p in results[i]:
+                p.processing_ms = (perf_counter() - start) * 1000
+
+    def _retry_compact(self, frame, output, start):
+        """Retry weak compact detections at a second scale, preserving other cars."""
+        from .detector import iou
+
+        det = self.detector
+        if det.tile or self.multiscale or det.net.cfg["decoder"] == "region":
+            return
+        extent = max(frame.shape[:2] if isinstance(frame, np.ndarray) else frame.size)
+        if extent < 320:
+            return
+
+        def compact(p):
+            x, y, r, b = p.bbox
+            return .65 <= (r-x)/max(1, b-y) <= 2.3
+
+        weak = [i for i,p in enumerate(output) if compact(p) and p.recognition_confidence < .99]
+        if output and not weak:
+            return
+        retry = PlateDetector(det.net, min(.15, det.threshold), det.iou, round(.65*extent))
+        boxes = [d for d in self._detect([frame], retry)[0] if compact(d)]
+        if not boxes:
+            return
+        candidates = self._predict([frame], [boxes], start)[0]
+        if not output:
+            output.extend(p for p in candidates if p.recognition_confidence >= .9)
+            return
+        for p in sorted(candidates, key=lambda r: -r.recognition_confidence):
+            if not weak:
+                break
+            i = max(weak, key=lambda j: iou(output[j].bbox, p.bbox))
+            old = output[i]
+            if iou(old.bbox, p.bbox) >= .5 and p.recognition_confidence > old.recognition_confidence:
+                output[i] = p
+                weak.remove(i)
+
+    def _predict(self,frames,groups,start,restore=False):
         output: list[list[PlateResult]] = [[] for _ in frames]
         tasks = [(i,d) for i,group in enumerate(groups) for d in group]
         crops = [self.rectifier.crop(frames[i],d) for i,d in tasks]
         predictions = self.ocr.recognize_batch(crops) if crops else []
+        candidates = [j for j,(_,d) in enumerate(tasks) if d.contour_estimated]
+        if candidates:
+            originals = [self.rectifier.crop(frames[tasks[j][0]],Detection(tasks[j][1].bbox,tasks[j][1].confidence))
+                         for j in candidates]
+            for j,original,other in zip(candidates,originals,self.ocr.recognize_batch(originals),strict=True):
+                scores = predictions[j][1]
+                if sum(other[1])/max(1,len(other[1])) > sum(scores)/max(1,len(scores)):
+                    predictions[j] = other
+                    crops[j] = original
+        if self.recover and not restore and self.rectifier.padding == 0:
+            # Retry marginal perspective crops before deciding the frame is complete.
+            indices = [j for j, (_, d) in enumerate(tasks)
+                       if d.corners is not None and
+                       self.threshold <= sum(predictions[j][1])/max(1, len(predictions[j][1])) < .9]
+            if indices:
+                wider = PlateRectifier(.025)
+                variants = [wider.crop(frames[tasks[j][0]], tasks[j][1]) for j in indices]
+                for j, crop, other in zip(indices, variants, self.ocr.recognize_batch(variants), strict=True):
+                    if other[0] and sum(other[1])/max(1, len(other[1])) >= .9:
+                        predictions[j] = other
+                        crops[j] = crop
+        if restore and crops:
+            from .preprocessing import restore_crop
+            variants, owners = [], []
+            for j, (crop, (_, scores, _)) in enumerate(zip(crops,predictions)):
+                if max(crop.size) > 512 or sum(scores)/max(1,len(scores)) >= self.threshold:
+                    continue
+                for sigma in (1.5,2.0):
+                    variants.append(restore_crop(crop,sigma))
+                    owners.append(j)
+                if crop.height<=24:
+                    i,d = tasks[j]
+                    variants.append(PlateRectifier(.1).crop(frames[i],d))
+                    owners.append(j)
+            if variants:
+                for j,other in zip(owners,self.ocr.recognize_batch(variants),strict=True):
+                    scores = predictions[j][1]
+                    if sum(other[1])/max(1,len(other[1])) > sum(scores)/max(1,len(scores)):
+                        predictions[j] = other
+        if self.ua_cyrillic and crops:
+            from .cyrillic import read_suffixes
+            read_suffixes(crops,predictions,self.letters)
+        if self.ua_stacked and crops and self.ocr.net.cfg["decoder"] == "ua_cnn":
+            from .stacked import recover_compact
+            compact_net = self.compact_net or self.ocr.net
+            recover_compact(crops, predictions, compact_net)
+            # A poor corner estimate can shear narrow letters into the plate edge.
+            retry_ids = [
+                j for j, (_, det) in enumerate(tasks)
+                if det.corners is not None
+                and .65 <= (det.bbox[2]-det.bbox[0]) / max(1, det.bbox[3]-det.bbox[1]) <= 2.3
+                and sum(predictions[j][1]) / max(1, len(predictions[j][1])) < .98
+            ]
+            if retry_ids:
+                boxes = []
+                for j in retry_ids:
+                    i, det = tasks[j]
+                    boxes.append(self.rectifier.crop(frames[i], Detection(det.bbox, det.confidence)))
+                candidates = [predictions[j] for j in retry_ids]
+                recover_compact(boxes, candidates, compact_net)
+                for j, crop, candidate in zip(retry_ids, boxes, candidates, strict=True):
+                    if candidate is not predictions[j]:
+                        predictions[j], crops[j] = candidate, crop
+        elif self.ua_stacked and crops:
+            from .stacked import recover_rows
+            recover_rows(frames,tasks,crops,predictions,self.rectifier,self.ocr)
+        if self.retry:
+            weak = [j for j, (_, scores, _) in enumerate(predictions)
+                    if sum(scores)/max(1,len(scores)) < self.threshold]
+            if weak:
+                improved = self.ocr.recognize_batch([enhance(crops[j],.85,1.25,1.4) for j in weak])
+                for j, other in zip(weak, improved, strict=True):
+                    scores = predictions[j][1]
+                    if sum(other[1])/max(1,len(other[1])) > sum(scores)/max(1,len(scores)):
+                        predictions[j] = other
         for (i,d),crop,(raw,scores,alts) in zip(tasks,crops,predictions):
             conf = sum(scores)/max(1,len(scores))
-            if self.retry and conf<self.threshold:
-                other = self.ocr.recognize_batch([enhance(crop,.85,1.25,1.4)])[0]
-                new = sum(other[1])/max(1,len(other[1]))
-                if new>conf:
-                    raw,scores,alts = other
-                    conf = new
-            if not raw or conf<self.threshold:
+            if not raw or conf<self.threshold or (restore and conf<.9):
                 continue
             text,country,kind = self.validator.validate(raw,scores,alts) if self.validator else (raw,None,None)
             output[i].append(PlateResult(text,raw,d.confidence*conf,d.confidence,conf,

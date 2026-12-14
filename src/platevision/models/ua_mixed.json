@@ -1,0 +1,29 @@
+{
+  "version": "1",
+  "schema": 1,
+  "source": "training/train_cyrillic.py",
+  "license": "MIT",
+  "file": "ua_mixed.onnx",
+  "sha256": "ee06741c1b94ebefb97d1d5813222370336efa529653c81db396d8bb682a3f40",
+  "size": [
+    14,
+    20
+  ],
+  "layout": "NF",
+  "color": "GRAY",
+  "scale": 0.00392156862745098,
+  "input": "input",
+  "outputs": [
+    "output"
+  ],
+  "format": "probabilities",
+  "alphabet": "\u0410\u0411\u0412\u0413\u0490\u0414\u0415\u0404\u0416\u0417\u0418\u0406\u0407\u0419\u041a\u041b\u041c\u041d\u041e\u041f\u0420\u0421\u0422\u0423\u0424\u0425\u0426\u0427\u0428\u0429\u042c\u042e\u042f0123456789",
+  "decoder": "glyph",
+  "training_fonts": {
+    "oswald": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817",
+    "roboto": "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134",
+    "notosans": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+  },
+  "train_count": 12384,
+  "seed": 317
+}

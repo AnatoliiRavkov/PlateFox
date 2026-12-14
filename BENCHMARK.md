@@ -1,5 +1,54 @@
 # Windows CPU measurements
 
+## 0.1.0a2 external models on real photos
+
+Windows 10 x64, i3-8145U, Python 3.12.10, ORT CPU 1.32.0, Pillow 13.0.0,
+NumPy 2.5.5, OpenCV headless 5.1.0.95. Two [public Nomeroff Net examples](https://github.com/ria-com/nomeroff-net/tree/0a9626d60d1c8c284a004d81a94a1855266e1f01/data/examples/oneline_images)
+(example1.jpeg, example2.jpeg), 1227×920 and 1340×530. All three profiles
+returned the three manually checked strings with default thresholds, individually
+and in batches. Only one plate is Ukrainian. Training overlap is unknown.
+Repeated frames measure latency only. These results cannot estimate general accuracy.
+
+Median total latency in milliseconds, 20 alternating JPEG inputs per row and backend,
+one inference thread. [Full measurements](benchmarks/road_jpeg.jsonl).
+
+|Profile|Pillow|OpenCV|
+|---|---:|---:|
+|Nano|70.52|58.66|
+|Balanced|98.21|89.48|
+|Accurate|258.16|221.94|
+
+Balanced on predecoded BGR arrays centered at original size on a 1920×1080 gray
+canvas. This isolates frame processing, excluding camera, codec, tracking and drawing.
+50 alternating inputs per configuration. [Full measurements](benchmarks/road_bgr.jsonl).
+
+|Backend|ORT threads|Median ms|P95 ms|Mean outside ORT ms|
+|---|---:|---:|---:|---:|
+|Pillow|1|105.57|113.86|31.72|
+|OpenCV|1|76.83|80.56|2.48|
+|Pillow|2|101.97|198.18|45.50|
+|OpenCV|2|65.71|70.27|3.07|
+
+Warm after session initialization and one batch. Wall time outside ORT includes
+all work except InferenceSession.run calls. The two-thread Pillow run had a long
+tail. Rerun on target hardware before selecting a thread count. The OpenCV option
+uses bilinear resize without Pillow's shrinking filter and can change predictions.
+It keeps native BGR arrays until the detector needs resized RGB. Only selected
+crops convert to PIL. Custom corner networks and the synthetic profile use Pillow.
+
+After reviewing MODEL_SOURCES.md, run from an editable checkout with OpenCV
+installed. Only the first command requires network access.
+
+~~~text
+python -m benchmarks.road_cpu --download --threads 1 --runs 10
+python -m benchmarks.road_cpu --bgr1080 --models balanced --runs 25
+~~~
+
+Set PLATEVISION_ROAD_CACHE to local/road when running pytest to include offline
+integration tests.
+
+## 0.1.0a1 synthetic measurements
+
 Intel Core i3-8145U @ 2.10 GHz, Windows 10 build 19044 x64, Python 3.12.10, ORT CPU 1.32.0, NumPy 2.5.5, Pillow 13.0.0, one intra/inter-op thread. Synthetic profile only, 684,838 bytes active weights. Frame-by-frame JPEG decode, proposals, both classifiers and validation. No annotation or optional corners. First call includes session creation but excludes imports, constructor and manifest verification. RSS is process memory at the end, not peak.
 
 |Set|Cold ms|Mean ms|Median|P95|P99|FPS|RSS MB|
@@ -43,3 +92,333 @@ python benchmarks/compare.py fast-plate-ocr local/final/labels.jsonl local/ocr.j
 ~~~
 
 Back in PlateVision environment run python -m benchmarks.evaluate local/final/labels.jsonl --predictions local/fast.json and similarly for Nomeroff. Verify the upstream bbox convention and score field before computing AP. Constant fallback scores cannot rank detections. The OCR-only adapter reports exact counts on reference crops, a separate task. Adapters require verification against installed upstream versions. No comparison was run. Before road evaluation split by vehicle, camera and sequence. Pass --train train.jsonl to check overlap for available identifiers, hashes and seeds. Missing identifiers cannot rule out leakage.
+
+
+## UA road photos, FP32 versus static Conv quantization
+
+Windows 10, Core i3-8145U, Python 3.12, ORT CPU 1.32, two intra-op threads,
+OpenCV 5.1 preprocessing. Two warm passes over 29 mixed-size JPEGs in memory,
+including decode. Times in milliseconds. Accuracy counted once per photo.
+
+|Profile|Detector|Mean|Median|P95|Detector ORT mean|Single /24|Double /5|
+|---|---|---:|---:|---:|---:|---:|---:|
+|Nano|FP32|73.8|56.8|138.2|30.0|23|0|
+|Nano|INT8|85.9|69.1|153.2|41.7|23|0|
+|Balanced|FP32|115.4|107.1|174.6|65.5|22|2|
+|Balanced|INT8|135.5|110.6|258.5|82.5|22|2|
+|Accurate|FP32|189.2|174.8|265.1|87.9|22|2|
+|Accurate|INT8|239.1|215.7|331.5|130.8|22|0|
+
+Exactly one output must match the provided string. Additional plates count
+as misses even when the reference is present (Accurate on 2.jpeg).
+There are no box metrics here. The 24 single-line photos cover 20 labels.
+FP32 single-line accuracy averaged equally across labels was 95%, 92.5%
+and 90% respectively. Five double-line examples are too few to generalize.
+One reference (29.jpeg) needs Cyrillic letters outside the OCR vocabulary.
+No fixed 1080p claim or comparison with another library follows from this run.
+
+Conv QDQ reduced detector size from 7.77-7.84 MB to 2.70-2.76 MB.
+OCR stayed unchanged. Keep FP32 for this CPU. Raw timings and hashes
+are in [ua_road.jsonl](benchmarks/ua_road.jsonl).
+
+Run from the checkout with PlateVision installed after reviewing model and data terms.
+
+~~~sh
+python -m pip install onnx==1.23.2
+python -m benchmarks.road_cpu --download --runs 1 --threads 1
+python -m training.quantize_detector --models nano balanced accurate
+python -m benchmarks.ua_road --download --runs 2
+~~~
+
+For FP32 only, skip ONNX installation and conversion, then append
+`--precisions fp32` to the last command. Omit --download for cached data.
+
+
+## Experimental stacked retry (development data)
+
+Same FP32 protocol as above. The five double-line images informed the design,
+so these are regression measurements only. No independent generalization claim.
+
+|Profile|Single /24|Double before /5|Double after /5|Mean ms with retry|
+|---|---:|---:|---:|---:|
+|Nano|23|0|2|77.0|
+|Balanced|22|2|4|113.5|
+|Accurate|22|2|2|210.8|
+
+Run `python -m benchmarks.ua_road --ua-stacked --precisions fp32 --runs 2`.
+See benchmarks/ua_stacked.jsonl. Timing differences between runs include CPU
+variability. Set PLATEVISION_UA_DATA=local/ua and PLATEVISION_ROAD_CACHE=local/road
+for the offline integration test.
+
+
+## Cyrillic isolated glyphs, synthetic only
+
+IBM Plex Sans, unseen font, seed 909. The exported ONNX classifier got
+1,246 of 1,320 isolated glyphs correct (94.4%). Same renderer family as
+training. This excludes segmentation and is not a plate accuracy estimate.
+
+## Cyrillic and stacked retry, road development set only
+
+Run `python -m benchmarks.ua_road --ua-stacked --ua-cyrillic --precisions fp32 --runs 1`.
+See benchmarks/ua_cyrillic.jsonl. Nano, Balanced and Accurate respectively
+matched 23, 22 and 22 of 24 single-line frames, and 3, 5 and 3 of 5 double-line
+frames. Only 29.jpeg required distinct Cyrillic characters. The geometry
+and retry logic were developed with these photos. Independent field accuracy
+remains unknown. No timing comparison from this single pass.
+
+
+## Additional motorcycle photos
+
+Run `python -m benchmarks.ua_extra --download` with local/road populated.
+Two new full-frame motorcycle photos with filename references, FP32 CPU,
+OpenCV and both stacked options enabled. Strict matches were Nano 1/2,
+Balanced 2/2 and Accurate 2/2. Upstream training overlap is unknown.
+Do not pool with the five development frames.
+
+## Word reader experiments (no road photos)
+
+The separate custom plate illustration was read as ?????. On 12 words
+rendered in two IBM Plex Sans weights, 15/24 exact before serif normalization,
+22/24 after with two abstentions. These are development results. The font
+was excluded from weight fitting but informed preprocessing.
+Reproduce with `python -m benchmarks.ua_words` using the font in MODEL_SOURCES.md.
+
+
+## Mixed Ukrainian glyphs and digits (synthetic only)
+
+With the extra fonts in MODEL_SOURCES.md run
+`python -m benchmarks.ua_words --mixed` and repeat with `--font ptsans`.
+On IBM Plex Sans, 17/24 exact, 2 abstentions, 3 additional references
+among alternatives. Before adding Noto Sans to training, 14/24 exact.
+The final exported model reached 1561/1720 isolated glyphs on IBM Plex Sans.
+The separate PT Sans regular check reached 8/12 exact and one additional
+reference among alternatives. Same strings and renderer, different font.
+No road claims. Letters-only regression stayed at 22/24.
+
+Road regression with the separate existing Balanced FP32 pipeline remained
+22/24 single-line, 5/5 stacked and 2/2 additional motorcycle photos.
+
+
+## Artificial degradation on 24 single-line source frames
+
+Use `python -m benchmarks.degraded` and repeat with `--recover`.
+Balanced FP32, OpenCV, two CPU inference threads. Each cell gives exact
+matches / empty frames / other mismatches. Other mismatches include wrong
+strings or extra outputs. This is a development test, not night footage.
+
+|Transform|Standard|Recovery|
+|---|---:|---:|
+|960 px long side|23 / 0 / 1|23 / 0 / 1|
+|Gamma 1.7, peak 52|22 / 0 / 2|22 / 0 / 2|
+|Gaussian blur sigma 2|11 / 12 / 1|14 / 7 / 3|
+|360 px on 960 canvas|9 / 8 / 7|9 / 8 / 7|
+|960 px on 1920 canvas|20 / 1 / 3|20 / 1 / 3|
+
+No observed benefit on dark or small examples. Blur recovery trades fewer
+abstentions for more incorrect outputs. No negative-scene false positive
+rate was measured.
+
+## Video conversion microbenchmark
+
+Run `python -m benchmarks.video_decode path/to/clip.mp4` with PyAV.
+Local five-frame 640x360 MPEG-4 test file, 10 opens per sample, six
+alternating runs, one in five frames retained, decoded pixel sum checked.
+Median time for 50 decoded frames was 48.68 ms converting all frames
+and 37.95 ms converting selected frames only. Includes file opens and
+checksum. Excludes network, tracking and inference. This simulates the live
+sampling change and does not estimate camera FPS.
+
+
+## Single-line Ukrainian standard OCR experiment
+
+Run `python -m benchmarks.standard` with local/ua, local/road and the pinned
+PT Sans file. Balanced CPU detection once per source, one box per photo,
+identical RGB crops for both readers, threshold 0.7. Strict whole strings.
+Rejected reads count as misses. This tests OCR on detector crops, not AP.
+The road examples informed geometry changes and are development data.
+
+|Road crops|Global exact|Standard exact|Standard abstentions|
+|---|---:|---:|---:|
+|24 original|22|12|10|
+|Same 24 at half width and height|20|6|16|
+
+Keep the global reader for road images. Component extraction is a major
+limitation. Position masks also make confidence scores incomparable.
+
+### Generated data only
+
+|Clean generated crops|Global exact|Standard exact|
+|---|---:|---:|
+|PT Sans development|70/100|100/100|
+|Pillow default alternate font|81/100|100/100|
+
+Distinct labels across sets, generated with common upright layout.
+PT Sans errors informed the alternate digit 3 augmentation. The second
+font tests the same renderer. Neither is representative of field performance.
+Isolated IBM Plex Sans glyphs without slot masking scored 1033/1056.
+The glyph result cannot be interpreted as plate accuracy.
+
+
+## Whole-row sequence OCR
+
+Run `python -m benchmarks.standard` using the same cached fixtures as above.
+The script rejects overlap between the generated training strings and
+road references, and excludes training strings from generated tests.
+Threshold 0.7, same Balanced boxes for all readers. Single-line road
+development data informed alignment. All counts below are exact strings.
+
+|Road inputs|Global|Segmented UA|Whole-row UA|
+|---|---:|---:|---:|
+|Original crops|22/24|12/24|11/24|
+|Half-size copies|20/24|6/24|3/24|
+
+Whole-row OCR abstained on 8 original crops and 7 reduced crops.
+Median of five warm batch times divided by 24, CPU with two ORT threads,
+including OCR preprocessing but excluding detection and file I/O, was
+2.966 ms global, 2.470 ms segmented and 3.342 ms whole-row per crop.
+The latter includes 28 normalized views. These are throughput measurements.
+
+### Separate synthetic sequence tests
+
+|Generated inputs|Global|Segmented UA|Whole-row UA|
+|---|---:|---:|---:|
+|PT Sans|70/100|100/100|99/100|
+|Pillow default|81/100|100/100|81/100|
+
+These clean layouts are development tests, including the PT Sans digit
+shapes that guided augmentation. No claim of field accuracy or superiority.
+
+
+AUTO.RIA pilot only. 46 accepted from first 512 train records. Best single-alignment validation exact 5/96, same as initial model after three epochs. No test split accessed in pilot. Not comparable to pooled CLI scores.
+
+
+AUTO.RIA full fine tuning, 39,994 unique retained train crops. Validation exact 264 to 818 of 1,914. Test exact 304 to 862 of 2,056. Replayed exported ONNX CPU on normalized test arrays, 13,038 of 16,448 slots correct. Single alignment without rejection. Camera overlap unknown. Separate development check with normal pooled OCR at 0.7 on Balanced boxes excluded 3 of 24 road frames by training text. Global 19/21 vs candidate 13/21 with 5 abstentions. This check is not an independent test.
+CNN pilot only. One epoch on 384 retained training crops, 0/96 exact test. Pipeline smoke test only. Full run pending.
+Full CNN trained on 39994 retained AUTO.RIA rows. Epoch 17 achieved 1765/1914 validation. CPU ONNX replay on test arrays gave 1851/2056 exact and 16010/16448 characters, versus previous fine-tune 862/2056 exact. At mean score threshold 0.7, 2053 accepted, same 1851 correct. Separate development comparison using shared Balanced boxes excluding training labels gave global 19/21 and CNN 16/21 (two abstentions).
+
+
+First CNN five-view geometric probability pooling on retained AUTO.RIA arrays. Same model and CPU, normalized inputs. Validation exact 1765 to 1796 of 1914, test 1851 to 1876 of 2056. Single run on test including pooling 0.092 to 0.583 ms per crop excluding detection and normalization. No confidence filter. Five views chosen after validation experiments. Not a fresh external test.
+CNN v2 trained on 71305 crops. Validation exact 1787 single and 1801 five-view of 1914. Retained AUTO.RIA test (2056 normalized crops without threshold): v1 single 1851, v2 single 1875, v1 pooled 1876, v2 pooled 1905. V2 pooled correct characters 16154/16448. Reused test set, not an external road evaluation.
+
+
+V2 five-view validation errors by number of wrong characters (1 to 7): 65, 22, 12, 5, 5, 3, 1. The untrained v3 residual preserved 1801/1914 on validation. Pilot epoch tied 90/96 with starting weights. No full v3 training result yet.
+Full v3, 71305 training rows. Validation 1822/1914 single and 1840/1914 pooled. Retained AUTO.RIA test 1923/2056 single, 1953/2056 pooled, 16225/16448 pooled correct characters. Same reused normalized arrays without threshold. Improvement of 48 exact reads over v2 in each mode. No new independent road test.
+
+
+V3 adaptive perspective retry, CPU, unthresholded preprocessed AUTO.RIA rows. Test exact 1977/2056 versus five-view 1953/2056. One timed pass 0.583 vs 0.468 ms per crop excluding detection and normalization. Validation exact 1853 vs 1840 of 1914. Separate artificial validation transforms (python -m benchmarks.cnn_stress): blur 1766 vs 1761, perspective 1793 vs 1015, half-scale 1805 vs 1797. The transform and validation set informed development. Reused test data, no external generalization claim.
+V4 epoch 10 on 71305 crops. Reused AUTO.RIA test exact 1940 single, 1966 five views, 1978 adaptive of 2056. Adaptive character matches 16287/16448. Adaptive validation 1852/1914 vs v3 1853. Artificial validation blur 1825, perspective 1823, half-size 1830 of 1914 with adaptive inference. Half-size five-view scored 1834.
+
+
+python -m benchmarks.cnn_vote compares v4 with selective v3 voting on the same normalized AUTO.RIA crops without confidence rejection. Validation 1852 to 1855 of 1914, 50 retries. Test 1978 to 1980 of 2056, 55 retries, 3 fixes and 1 regression. Correct slots dropped from 16287 to 16276 of 16448. One CPU pass 0.548 to 0.674 ms per crop, excluding preprocessing and detection. Validation used for rule selection. Test set reused.
+
+
+python -m benchmarks.refine_road on 24 single-line road development images. Balanced OCR exact 22 before and after contour retry, local CNN v4 perspective 20 to 21. No training-overlap exclusion for this diagnostic. python -m benchmarks.geometry_eval --download on one labeled VIA image measured Balanced bbox IoU 0.865 and mean contour corner error 10.95 px. Separate artificial composites on 1920x1080 gray canvases contained four copies of this photo at each width 240, 360, 480, 600. At IoU >= 0.5 full frame yielded 0/4 at every width, multiscale 0, 0, 4, 4 respectively with no extra detections. Repeated content cannot establish road recall.
+
+
+## Learned corner pilot
+
+283 training, 55 validation, 93 WOG low-light crops. Best epoch 40 of 48. Mean Euclidean corner error in unit crop coordinates on ground-truth bounding boxes, compared with using rectangle corners. Validation 0.1407 to 0.0428, WOG 0.1976 to 0.0765. WOG was also inspected in a shorter pilot. Separate 24-frame development run with Balanced detector and OpenCV preprocessing. V4 perspective exact 20 without vs 23 with CNN corner retry. Global OCR 22 in both cases. No general accuracy claim.
+Full corner evaluation on common retained splits. Mean normalized error pilot vs full on 1503 validation crops 0.05405 vs 0.01945, on 157 WOG crops 0.07546 vs 0.02499. WOG rectangle baseline 0.19441. Balanced on 24 single-line development frames with full corners gave global 22 exact and v4 perspective 23, unchanged from pilot.
+
+
+Joint pilot trained on 96 frames with 32 validation and 32 WOG frames. Confidence 0.4, NMS IoU 0.45 and one-to-one matching at IoU 0.5. Validation 1 match from 3 predictions for 34 labels. WOG 0 predictions for 33 labels. No pilot deployment recommended.
+Full joint detector, 15944 training frames. Replayed exported ONNX with pilot thresholds. Validation 1229 matches /1387 predictions /1457 labels. WOG 78/79/157. On 24 development photos with v4 perspective OCR, Balanced detector 20 exact versus joint 15. No independent vehicle split verified.
+
+
+Detector v2 pilot, two fine-tuning epochs on 96 frames with validation F1 selection. python -m benchmarks.detector_v2 --pilot on shared 512 cached frames using v1 full and v2 pilot (v1 resized to 320). Val 32 frames, 35 labels: 19/21 vs 28/35 matched/predicted. Among 10 boxes under 48 px wide, 2 vs 7 matches. WOG 32 frames with 33 labels: 14/14 vs 18/23 matched/predicted. Warm CPU sequential detector calls about 4.7 vs 10.5 ms. Small reused subsets, no full-run claims.
+
+### Full Detector v2
+15944 training frames, initialized from v1. Same protocol as pilot on full shared 512 caches, separate CPU timings (2 threads). Matches/predictions, small hits, mean detector ms, v1 then v2.
+- Val (2162 frames, 1501 labels, 552 small) 1221/1358, 351, 4.68 vs 1290/1447, 436, 12.54.
+- WOG (156 frames, 157 labels, 13 small) 73/75, 2, 4.68 vs 101/101, 4, 11.38. Resampling differs from native v1 above. No separate night labels evaluated.
+- UA road development one_line with identical v4 perspective OCR, OpenCV preprocessing, exact single result on 15/24 v1, 20/24 v2 and 20/24 Balanced. No vehicle independence established.
+Detector v2 threshold sweep (python -m benchmarks.detector_threshold). Validation F1 over 0.05 to 0.90 step 0.01, greedy score-ordered matching. Best 0.39 gave 1304/1474 matches/predictions (87.66%) vs 1290/1447 (87.52%) at 0.40. WOG replay at 0.39 gave 102/104 (F1 78.16%, 4/13 small) vs 101/101 (78.29%, 4/13 small).
+python -m benchmarks.detector_v2 --adaptive-zoom (full v2, CPU 2 threads, cached 512 frames). Val 1309/1489 matches/predictions, small 450/552, mean 20.54 ms. WOG 106/106, small 6/13, mean 14.92 ms. Compared to separate runs above. Detection only.
+tune_zoom.cmd compares 24 zoom settings using cached v2 frames, selecting by validation F1. Raising proposal-to-zoom IoU from 0.25 to 0.70 at confidence 0.40 changed validation hits 1309 to 1307, false positives 180 to 167, small hits 450 to 449, F1 87.56% to 87.87%. WOG unchanged at 106 hits, zero false positives, six small hits. Reused development splits.
+python -m benchmarks.tune_ocr_filter compares 78 OCR and combined confidence cutoff pairs (v2 zoom, v4 perspective, cached grayscale 512). Best validation box F1 among filtered outputs 67.19% at default 0.70 OCR, no combined floor. Matched/false boxes before and after OCR were 1307/167 to 773/27 on validation and 106/0 to 34/0 on WOG. No transcription metric on these caches. Separate original UA road one_line development batch of 24 with zoom gave 20 exact single results and 23 outputs total both with and without retry.
+python -m benchmarks.ua_recovery uses local v2 + perspective v4, adaptive zoom, 24 original UA one_line development photos. Exact single outputs 20 without recovery, 22 with previous recovery, 23 with expanded crop retry. Expected text present on 24 with updated recovery, 25 total outputs. Extra box unverified. Padding selected after inspecting errors on these same photos, not independent accuracy.
+
+### Original-resolution AUTO.RIA UA validation
+Run python -m benchmarks.ua_originals with local training caches, UA fixtures and models. Downloads missing original val frames from autoriaNumberplateDataset-2026-01-13 via pinned archive index and CRC. Select unique 8-character eu-ua-2004/2015 labels, normalize visually equivalent Cyrillic glyphs, exclude known detector train image hashes, annotated train texts, local OCR train texts and UA development photos/texts. 214 targets, 210 with bbox aspect <= 2.3. Match requires IoU >= 0.5 and exact text, extra predictions not penalized. Not an independent test. Detector validation reused, incomplete train annotations, unknown upstream model overlap and no camera split.
+- V2 zoom detector alone matched 202. V4 perspective OCR retained one spatial match and zero exact with or without recovery.
+- V2 zoom with Balanced OCR retained 202 and read 182 exactly (85.05%) without recovery.
+- Balanced retained 210 (211 with recovery), 198 exact both ways (92.52%). Prefer Balanced on compact plates. Do not extrapolate to general UA traffic.
+python -m benchmarks.ua_compact on the same 214 AUTO.RIA targets, V2 zoom + V4 perspective with ua_stacked=True, recover off. 162 spatially matched outputs, 128 exact (59.81%) vs zero exact without row assembly. Even indices used for layout experiments 62/107, odd 66/107. Visual inspection and prior benchmarks used this dataset, so neither is independent. Extra predictions not penalized. Balanced remains better on this set.
+Updated ua_compact with individual connected components on grayscale and illumination-normalized fields. Same v2 zoom + v4, 184 matched outputs and 153/214 exact (71.50%), up from 128. Even 77/107, odd 76/107. Reused validation data, not a blind test. Extra detections not penalized.
+Narrow glyph padding and conditional axis-aligned retry (ua_compact, same validation sample). Even 82/107, odd 80/107. Total 188 spatial matches, 162/214 exact (75.70%). Paired comparison to 153/214 with shared detections found 152 unchanged correct, 10 fixed, 1 regression and 51 still incorrect. This metric ignores extra boxes.
+Original bbox aspect gate for compact retry. Same 214 validation targets, v2 zoom and v4 stacked. python -m benchmarks.ua_compact gave 189 matches and 163 exact (83 even, 80 odd). With --recover, 192 matches and 166 exact (86 even, 80 odd). Recovery was already available. Extra outputs not penalized.
+
+### Compact CNN experiment
+train_compact.cmd requires the local v4 checkpoint, training dependencies, cached annotations and split hashes. Three CPU epochs with frozen BN statistics and seed 83 on 2818 reconstructed views from 680 real AUTO.RIA train frames (2026-01-13 archive). Teacher filter requires at least four correct positions. Excluded known val/test_wog plate strings and frame hashes. No verified vehicle split. Exported ONNX 669669 bytes, local use only pending license review.
+Shared detection benchmark without recovery on 214 reused validation targets gave 163 v4 vs 168 fine-tuned (7 fixes, 2 regressions). Both scored 20/24 on original one-line development frames. Separate single-line AUTO.RIA OCR test crops with perspective inference gave 1978/2056 v4 vs 1952/2056 candidate. Keep v4 primary.
+python -m benchmarks.ua_compact --recover --compact-ocr local/compact/experiment/ocr.json yielded 172/214 exact (86+86), 187 spatial matches vs 166 exact and 192 matches with v4 alone. Extra detections not penalized. These are development results.
+python -m benchmarks.compare_v5 paired replay, v4 + Compact experiment vs v5 + Compact v3. Same detector v2, CPU, adaptive zoom and recovery. One-line photos 23/24 both. AUTO.RIA compact targets 172 vs 170 of 214 (3 fixed, 5 lost). Keeping v4 primary, Compact v2 got 171 and v3 got 170. Reused validation data, no independent night test. Clean OCR test crops 1978 vs 1970 of 2056 (3 fixed, 11 lost). Separate artificial validation distortions on 1914 crops gave 1825 vs 1831 Gaussian blur and 1830 vs 1837 half resolution. No default changes.
+CTC pilot. AUTO.RIA OCR UA 2025-01-10, v4 transfer, 3072 training crops, 3 epochs, shortened labels by edge masking. Greedy val 1727/1914, five-view val 1768. python -m benchmarks.ctc_eval on reused test crops gave 1851/2056 five-view (1787 single), v4 perspective 1978. Adjacent repeats 972/1089 vs 1053. UA development one-line with v2 zoom and recovery 19/24 vs 23. Variable-length road accuracy untested.
+Full CTC user run, 12 epochs on 39994 AUTO.RIA OCR UA train crops. Best greedy validation 1824/1914. python -m benchmarks.ctc_eval --full on reused test crops, CTC five views 1942/2056 vs v4 perspective 1978/2056 (6 fixes, 42 losses). Adjacent repeats 1034/1089 vs 1053. UA development one-line v2 zoom 19/24 without recovery, 20/24 with recovery. No independent variable-length evaluation.
+python -m benchmarks.ctc_decode selects from 14 configurations on AUTO.RIA validation. Perspective retry and blank weight 0.25 gave 1845/1914 vs 1835. Frozen choice on reused OCR test gave 1961/2056 vs 1942 (23 fixes, 4 losses), length errors 10 to 4. One-line development photos with v2 zoom went from 19 to 21 exact without recovery and 20 to 23 with recovery. No independent variable-length evidence.
+python -m benchmarks.refine_rows, original cached AUTO.RIA OCR tensors, warm CPU 2 threads, one run including output stacking, no image decoding. v4 perspective vs optional refined profile. Validation 1852 vs 1859/1914. Reused test 1978 vs 1982/2056, 8 fixes and 4 regressions. Mean batch time per crop 0.605 vs 0.985 ms. UA development one-line v2 zoom unchanged at 20/24 and 23/24 with recovery.
+python -m benchmarks.adaptive_rows compares v4 refined and adaptive. Threshold 0.99 selected by unchanged validation transcripts (1623/1914 early exits). Identical test transcripts, 1982/2056 exact. Warm CPU two threads, median of three batch runs per cached OCR tensor 0.969 vs 0.628 ms. Single calls on 2056 tensors mean/median/P95 ms 1.170/0.711/5.981 vs 0.794/0.182/6.026. Excludes detection and image preparation. Both 23/24 on one-line development photos with v2 zoom and recovery. Confidence scores can differ.
+python -m benchmarks.zoom_budget on v2 FP32. Raising optional zoom_threshold 0.10 to 0.25 reduced retries 1529 to 349 on 2162 validation frames. Direct rerun 1307/1501 matches, 449/552 small unchanged, 163 false positives vs 167. WOG 106/157 with zero false positives both. Reused data. python -m benchmarks.frame_stages --zoom-threshold 0.25 vs 0.1 on i3-8145U 2 ORT threads, predecoded 24 one-line photos repeated three times, v4 adaptive without recovery. Mean detect + OCR 29.12 to 20.53 ms, P95 48.95 to 37.23 ms, 20/24 exact both. Separate INT8 experiment calibrated on 64 train frames, 198550 bytes, mean 31.89 ms vs FP32 25.03 ms at 0.1 in initial run.
+python -m benchmarks.crop_timing, 24 UA one_line development frames, 27 detected crops from FP32 v2 zoom threshold 0.25. After one warmup per crop, 10 repeats. Before/after mean rectifier 0.997/0.734 ms and sequence preparation 1.337/1.154 ms. Combined 2.334 to 1.888 ms per crop. Same SHA256 of concatenated crop and OCR tensor bytes. Single local before/after runs, excludes neural inference. Post-change frame_stages --zoom-threshold .25 still 20/24 without recovery.
+Controlled duplicate-frame workload only. Temporary lossless FFV1 clip, 8 resized UA road stills at 960x540 repeated 3 times each, 24 fps. Warm V2 zoom .25 with v4 adaptive, CPU 2 threads, decode + inference + tracking, deduplication off. Baseline 37.75/37.96 ms per frame vs reuse_identical 26.50/26.36. Same 21 emitted text/box/track tuples. Not representative of moving traffic.
+python -m benchmarks.compact_retry paired comparison and python -m benchmarks.ua_compact --compact-retry --recover --compact-ocr local/compact/experiment/ocr.json. v2 zoom, v4 perspective and Compact v1. AUTO.RIA reused original validation photos. Even (tuning) 86 to 87/107, odd 86 to 90/107. Five fixed, zero exact losses. Output count 190 to 193, unmatched to annotated target unchanged. Not an independent false positive study. Additional tiled inference increases latency.
+
+### Optional fallback on compact UA validation frames
+
+Run python -m benchmarks.compact_fallback with the pre-existing local manifests and AUTO.RIA cache, or append --ocr-only for the lighter option. CPU, two ORT threads, OpenCV, v2 zoom + Compact v1, v4 perspective, compact retry and recovery. When no plates were returned or OCR confidence was below 0.95, the backup processed that frame. For a weak existing result replacement requires IoU >= 0.5 and higher OCR confidence. These confidence values are not calibrated across models.
+
+| Backup | Calls | Exact even/odd | Total exact | Outputs | Matched boxes |
+|---|---:|---:|---:|---:|---:|
+| None | 0 | 87/90 | 177/214 | 193 | 190 |
+| v2 detector + external cct_xs_v1_global | 38 | 98/98 | 196/214 | 212 | 209 |
+| Balanced YOLOv9-t 512 + cct_xs_v1_global | 38 | 99/102 | 201/214 | 214 | 211 |
+
+Same reused AUTO.RIA validation targets, 210 compact by aspect ratio. Several thresholds explored on these same images. Both halves are development results. Exact requires IoU >= 0.5 and canonical text, extra detections do not reduce this metric. No claim of independent accuracy, speed, or superiority over Nomeroff. External manifests mark licenses unverified. No model redistribution.
+
+### Whole-field compact OCR, local models only
+
+Run python -m benchmarks.ua_compact --compact-retry --recover --compact-ocr local/compact/experiment/ocr.json --field-ocr local/compact/fields/ocr.json from the prepared workspace. CPU, two ORT threads, OpenCV, v2 zoom, v4 perspective, Compact v1, local field reader. No external backup. Total 2636150 bytes. Two runs gave 193/214 exact with target IoU >= 0.5 and canonical text (96/107 even, 97/107 odd) vs prior 177/214. 204 targets had matching boxes. 208 outputs, 189/214 exact with no additional output. Other boxes may be unlabeled vehicles. Second run per-image wall times including decode and first model loads, mean 329.87 ms, median 107.44 ms, P95 1162.67 ms. Same reused tuning photos, no independent accuracy claim.
+
+train_fields.cmd uses v4 transfer with 681 annotations on 680 AUTO.RIA 2026-01-13 training frames, excluding known validation and WOG strings and frame hashes. Seed 83, 10 epochs. Each crop has original and three seeded geometric variants. Minimum cross entropy across two fixed row layouts, no glyph segmentation required for field branch. Inference combines these with the existing compact reader. Multiple retry and pooling variants explored using failures in this evaluation set. Model manifest under local/compact/fields. No rights to redistribute weights assumed.
+
+### Bounded compact retries
+
+Run python -m benchmarks.ua_compact --compact-ocr local/compact/experiment/ocr.json --field-ocr local/compact/fields/ocr.json --field-candidates 6 --zoom-threshold .25. Same CPU, models and reused AUTO.RIA subset as above. No legacy recovery or compact tiling. Disable intra-op spinning for the four field-profile sessions. Use six detector transforms, top six proposals and stop checking overlapping hypotheses after confidence 0.97. Histogram percentiles replace pixel sorting. These settings were explored on the same data, including failures.
+
+- 193/214 target exact (96+97), 190 single exact, 206 outputs. Mean/median/P95 84.77/46.55/232.88 ms. Second run through examples.compact_local.local_reader(True), identical counts and 83.63/45.41/230.34 ms. 143/214 below 100 ms in the second run. Includes byte decoding and first inference. No guarantee for other camera distributions. A global candidate limit can suppress lower-confidence cars.
+- Additional experiment train_fields.cmd --robust, 12 epochs on the same 681 training labels with three additional synthetic rotation/shear/blur variants. Local fields-v2 got 192/214, 189 single, 85.76 ms mean. Not adopted. No independent evidence for 95%.
+
+### Color cast and compact layout corrections
+Use the bounded compact command above or examples/compact_local.py with --fast. Same four locally trained ONNX files, no external fallback. Restrict the blue-band mask to the left 36 of 240 columns in both compact readers. This recovered 10 additional target reads on the reused AUTO.RIA development set (203/214). For near-square boxes the whole-field reader can now win a close disagreement within 0.02 if its confidence is at least 0.95 and the prior confidence is below 0.995. This raised target reads to 205/214 (95.79%, 102 even, 103 odd). There were 215 outputs, 211 targets matched by position and 202/214 (94.39%) exact with only one output. Extra predictions are not penalized in the 205 metric.
+
+Two CPU runs from encoded originals, mean/median/P95 milliseconds 81.93/45.72/207.05 and 79.89/45.10/206.41. In the latter, 140/214 frames finished under 100 ms. Same 205 target and 202 single matches. Original failure inspection and tuning used these photos, including both halves. Not a blind accuracy estimate or directly comparable with another library. Previously trained weights predate the mask fix. Re-training with the corrected preprocessing may yield different results.
+
+### Local compact UA, optional three-row retry
+AUTO.RIA validation photos reused for development, no independent accuracy estimate. Same local weights, CPU, two intra-op threads. Exact canonical text with IoU >= 0.5 rose from 205/214 to 208/214 (97.20%). Matched 212, returned 215 predictions. Requiring exactly one correct output gave 205/214 vs 202/214 before. Mean/median/P95 123.53/60.22/352.96 ms, including some concurrent test activity. Baseline mean about 80 ms.
+```
+python -m benchmarks.ua_compact --compact-ocr local/compact/experiment/ocr.json --field-ocr local/compact/fields/ocr.json --field-candidates 6 --zoom-threshold .25 --three-row-retry
+```
+
+### Wide compact retry
+Same AUTO.RIA development set and command as above. Low-confidence wide crops now require two agreeing proposals for three-row recovery. Exact 209/214 (97.66%), single exact 206/214, matched 212, outputs 215. Mean/median/P95 132.44/65.96/397.09 ms with concurrent test activity. No retraining. 90 passed, 12 skipped. Two missing outputs still lack reliable OCR consensus.
+
+### Missing narrow plates
+Same AUTO.RIA development photos and command. With --three-row-retry, empty results can be recovered by agreement on a complete sequence across at least three overlapping proposals. Exact 210/214 (98.13%), matched 213, single exact 207, outputs 216. Mean/median/P95 127.55/60.08/372.59 ms with concurrent tests. 91 passed, 12 skipped. No retraining. Next validate on independent negatives and unseen vehicles.
+
+### Two-row recovery under oblique views
+Same AUTO.RIA development photos and command. Empty-result retry now checks up to three spatial groups, requiring matching full text from two rectifications for the two-row fallback. Matched 214/214, exact 211/214 (98.60%), single exact 208/214 (97.20%), 217 predictions. Mean/median/P95 145.4/66.81/476.54 ms with concurrent tests. 93 passed, 12 skipped. No retraining. Parameters explored on this set, so independent evaluation including negative images is needed.
+
+### Horizontal zoom and two-row consensus
+Same AUTO.RIA development set and --three-row-retry command. For uncertain crops, vote by row at several widths and require full-text support from two crops. Matched 214/214, exact 212/214 (99.07%), single exact 209/214 (97.66%), 217 predictions. Mean/median/P95 127.53/56.22/411.06 ms with concurrent tests. 94 passed, 12 skipped. No retraining. Zoom parameters selected after examining errors on these photos. This does not establish 99% on new vehicles. Next evaluate on independent data and audit extra detections.
+
+### UA-1995 separate OCR baseline
+Run python -m benchmarks.ua1995 and repeat with --ctc from the project with existing local models, training metadata and detector annotation caches. AUTO.RIA 2023-02-06 UA-1995 test split, 3579 crops, first occurrence per canonical plate in ZIP order, 2088 unique labels after filtering against local OCR training hashes/texts and available detector train/val texts. Camera and vehicle independence unknown. All labels have five digits and two letters. Frozen v4 fixed eight-slot OCR returned 2044 answers, 0 exact. Local ctc-full returned 2024, 22 exact (1.05% of 2088). No detection or training. Separate from modern compact development scores. Next train a seven-slot OCR on train only, tune on val, exclude test identities. Tests 94 passed, 12 skipped.
+
+### UA-1995 pilot
+Transferred local v4 features and head with no horizontal head padding and DDDDDLL mask. AUTO.RIA UA-1995 (2023-02-06), ARS Online OU, CC BY 4.0. Used every sixth train block, 6248 normalized crops (4403 identities). Excluded archive test labels and file hashes from val/train and val labels and hashes from train. Vehicle/camera overlap beyond these checks unknown. Best validation epoch 4 of 5, 892/978. Export recovered from best.pt after fixing missing archive PIN import. ONNX 669581 bytes. Frozen OCR test via python -m benchmarks.ua1995 --manifest local/ua1995/pilot/ocr.json returned 2042 of 2088, exact 1863/2088 (89.22%), wrong 179, abstentions 46. Compare v4 0 and CTC 22 exact on same crops. No full-frame detection evaluated. 95 passed, 12 skipped. Next compare full training on validation.
+
+### UA-1995 full training, 2026-12-14
+Same AUTO.RIA UA-1995 split and exclusions as pilot. 34372 training crops, 9491 unique labels. Best epoch 8/10 (915/978 validation). Repeated python -m benchmarks.ua1995 --manifest local/ua1995/full/ocr.json matched training log. Exact 1933/2088 (92.58%), 137 wrong and 18 abstentions, 70 more correct than pilot. OCR crops only. Verified SHA256 and ONNX batch inference for both profiles. 96 passed, 12 skipped. Next examine validation errors before further tuning.
+
+### UA-1995 refined OCR
+Validation via python -m benchmarks.ua1995_views (978 normalized crops). Exact counts 915 baseline, 920 five views, 928 perspective, 930 adaptive refinement, 958 adaptive plus original crop retry. Selected the last profile on validation. Same frozen weights. Run python -m benchmarks.ua1995 --manifest local/ua1995/full/ocr-refined.json. Same previously evaluated AUTO.RIA test crops, 2026/2088 exact (97.03%), 59 incorrect, 3 abstentions. Additional passes on uncertain inputs, latency not benchmarked. No full-frame evaluation. 97 tests passed, 12 skipped.

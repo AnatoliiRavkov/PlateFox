@@ -1,4 +1,4 @@
-# PlateVision 0.1.0a1
+# PlateVision 0.1.0a2
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 
@@ -67,13 +67,14 @@ with PlateRecognizer(intra_op_num_threads=1) as r:
 
 ## Моделі й діагностика
 
-Вбудовані моделі працюють без мережі. Профілі nano, balanced і accurate використовують неперевірені зовнішні ваги. Перед завантаженням перевірте ліцензії. Прапорець довіри застосовуйте лише після незалежної перевірки джерела детектора. Для власних моделей передайте model=(detector_json, ocr_json).
+Профілі nano, balanced і accurate перевіряють SHA256 під час завантаження. На двох відкритих фото всі три профілі прочитали три номери. Цього замало для оцінки точності на дорогах. Перед використанням перевірте ліцензії ваг. Для відео на CPU спробуйте preprocessing="opencv" та intra_op_num_threads=2. Типово використовується Pillow.
 
 ~~~text
-python -m pip install ".[hub]"
-platevision models download balanced --trust-first-download
+python -m pip install ".[opencv]"
+platevision models download balanced
 platevision models verify balanced
 platevision doctor --model balanced
+platevision recognize car.jpg --model balanced --preprocessing opencv --threads 2
 ~~~
 
 Якщо файлів немає, перевірте кеш і повторіть дозволене завантаження. За порожнього результату перевірте detect, потім OCR на фрагменті, освітлення, нахил і різкість. device приймає auto, cpu, cuda, directml, coreml і openvino. Якщо провайдер недоступний, бібліотека попереджає й вибирає CPU. Встановлюйте лише один варіант ORT. [GPU / JSON](docs/models.md) · [Ліцензії](MODEL_SOURCES.md)

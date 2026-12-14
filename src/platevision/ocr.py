@@ -27,6 +27,17 @@ def beam_search(probs, alphabet, blank, width=5):
     return [key for key in beams if sum(beams[key])>0]
 
 
+def weighted_ctc(probs, alphabet, blank, weight=1., beam=0):
+    """Adjust blank mass before decoding without imposing a length or format."""
+    if not np.isfinite(weight) or weight <= 0:
+        raise ValueError("Expected a positive finite CTC blank weight")
+    if weight != 1.:
+        probs = np.array(probs, dtype=np.float64, copy=True)
+        probs[:, blank] *= weight
+        probs /= probs.sum(axis=1, keepdims=True)
+    return decode(probs, alphabet, blank, True, beam)
+
+
 def decode(probs, alphabet, blank=None, ctc=False, beam=0):
     """Return text, per-character probabilities and alternative sequences."""
     text, scores, alternatives = "", [], []
@@ -79,13 +90,84 @@ def alignment(probs,alphabet,blank,text):
 
 class PlateOCR:
     """Batched segmented or sequence plate OCR."""
-    def __init__(self,network):
+    def __init__(self,network,secondary=None):
         self.net = network
+        self.secondary = secondary
+        if secondary is not None:
+            if network.cfg["decoder"]!="ua_cnn" or any(
+                network.cfg.get(k)!=secondary.cfg.get(k)
+                for k in ("decoder","alphabet","size","slots","preprocessing")
+            ):
+                raise ValueError("Voting requires compatible UA CNN manifests")
 
     def recognize_batch(self,crops):
         """Run one batched pass over crops or segmented glyphs."""
         cfg = self.net.cfg
         alphabet = cfg["alphabet"]
+        if cfg["decoder"] == "ctc" and cfg.get("preprocessing") == "sequence_tensor":
+            from .standard import sequence_tensor
+
+            rows = [sequence_tensor(crop) for crop in crops]
+            valid = [row for row in rows if row is not None]
+            from .cnn import ensemble, perspective
+            if cfg.get("perspective_retry"):
+                outputs = perspective(self.net, valid)
+            elif cfg.get("views") == 5:
+                outputs = ensemble(self.net, valid)
+            else:
+                outputs = iter(self.net.run(valid)) if valid else iter(())
+            return [
+                weighted_ctc(next(outputs)[0], alphabet, alphabet.index(cfg["pad"]),
+                             cfg.get("blank_weight", 1.), cfg.get("beam", 0))
+                if row is not None else ("", [], [])
+                for row in rows
+            ]
+        if cfg["decoder"]=="ua_cnn":
+            from .standard import sequence_tensor
+            rows = [sequence_tensor(crop) for crop in crops]
+            valid = [row for row in rows if row is not None]
+            if self.secondary is not None:
+                from .cnn import vote
+                paired=vote(self.net,self.secondary,valid)
+                predictions=[]
+                for row in rows:
+                    if row is None:
+                        predictions.append(("",[],[]))
+                        continue
+                    chosen,other=next(paired)
+                    text,scores,alts=decode(chosen,alphabet)
+                    if other is not None:
+                        candidate="".join(alphabet[j] for j in other.argmax(1))
+                        if candidate!=text and candidate not in alts:
+                            alts.insert(0,candidate)
+                    predictions.append((text,scores,alts))
+                return predictions
+            if cfg.get("refine_rows") and "early_exit" in cfg:
+                from .cnn import adaptive_rows
+                outputs = adaptive_rows(self.net, valid, cfg["early_exit"])
+            elif cfg.get("refine_rows"):
+                from .cnn import refine_rows
+                outputs = refine_rows(self.net, valid)
+            elif cfg.get("perspective_retry"):
+                from .cnn import perspective
+                outputs = perspective(self.net,valid)
+            elif cfg.get("views")==5:
+                from .cnn import ensemble
+                outputs = ensemble(self.net,valid)
+            else:
+                outputs = iter(self.net.run(valid)) if valid else iter(())
+            if cfg.get("retry_original"):
+                from .cnn import retry_original
+                originals = [crop for crop,row in zip(crops,rows,strict=True) if row is not None]
+                outputs = retry_original(self.net, originals, outputs)
+            return [decode(next(outputs)[0], alphabet) if row is not None else ("", [], [])
+                    for row in rows]
+        if cfg["decoder"]=="ua_sequence":
+            from .standard import predict_sequence
+            return predict_sequence(crops,self.net)
+        if cfg["decoder"]=="ua_standard":
+            from .standard import predict_standard
+            return predict_standard(crops,self.net)
         if cfg["decoder"]=="glyph":
             parts = [glyphs(im) for im in crops]
             flat = [tile for group in parts for tile in group]

@@ -11,6 +11,7 @@ class Detection:
     bbox: Box
     confidence: float
     corners: list[tuple[float,float]] | None = None
+    contour_estimated: bool = False
 
 
 @dataclass

@@ -35,10 +35,30 @@ class PlateRectifier:
             raise ValueError("Negative padding")
         self.padding = padding
 
-    def crop(self, im: Image.Image, d: Detection) -> Image.Image:
+    def crop(self, im: Image.Image | np.ndarray, d: Detection) -> Image.Image:
         """Rectify a single detection."""
         x,y,r,b = d.bbox
         dx,dy = round((r-x)*self.padding),round((b-y)*self.padding)
+        if isinstance(im, np.ndarray):
+            from .preprocessing import read
+            if d.corners is None:
+                return read(im[max(0,y-dy):b+dy, max(0,x-dx):r+dx])
+            # Convert only the region required by the warp, not the full video frame.
+            points = np.asarray(d.corners,dtype=np.float32)
+            if points.shape!=(4,2) or not np.isfinite(points).all():
+                return self.crop(im,Detection(d.bbox,d.confidence))
+            expanded=points+(points-points.mean(0))*2*self.padding
+            lo=np.maximum(0,np.floor(expanded.min(0))-2).astype(int)
+            hi=np.minimum(im.shape[1::-1],np.ceil(expanded.max(0))+3).astype(int)
+            if np.any(hi<=lo):
+                return self.crop(im,Detection(d.bbox,d.confidence))
+            try:
+                order(points)
+            except ValueError:
+                return self.crop(im,Detection(d.bbox,d.confidence))
+            region=read(im[lo[1]:hi[1],lo[0]:hi[0]])
+            shifted=Detection((0,0,*region.size),d.confidence,(points-lo).tolist())
+            return self.crop(region,shifted)
         if d.corners is not None:
             try:
                 pts = order(d.corners)

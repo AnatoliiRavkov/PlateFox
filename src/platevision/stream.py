@@ -1,5 +1,7 @@
 import logging
+import math
 from contextlib import closing
+from copy import deepcopy
 from queue import Empty, Full, Queue
 from threading import Event, Thread
 from time import monotonic
@@ -9,7 +11,7 @@ from .tracker import Tracker
 LOG = logging.getLogger(__name__)
 
 
-def frames(source, timeout=5., fps=None, stop=None):
+def frames(source, timeout=5., fps=None, stop=None, defer_conversion=False, with_time=False):
     """Decode files in timestamp order or use FFmpeg network timeouts."""
     if isinstance(source,int):
         import cv2
@@ -26,19 +28,33 @@ def frames(source, timeout=5., fps=None, stop=None):
     import av
     network = "://" in str(source)
     with av.open(str(source),timeout=(timeout,timeout) if network else None) as video:
-        due = 0.
-        for i,frame in enumerate(video.decode(video=0)):
+        origin = None
+        slot = 0
+        previous = None
+        for frame in video.decode(video=0):
             if stop and stop.is_set():
                 break
-            if not network and fps:
-                t = frame.time if frame.time is not None else i/float(video.streams.video[0].average_rate or 25)
-                if t<due-1e-6:
-                    continue
-                due = t+1/fps
-            yield frame.to_ndarray(format="bgr24")
+            t = None
+            if not network and (fps or with_time):
+                t = frame.time
+                if t is None:
+                    period = 1 / float(video.streams.video[0].average_rate or 25)
+                    t = previous + period if previous is not None else 0.
+                if previous is not None:
+                    t = max(previous, t)
+                previous = t
+                if origin is None:
+                    origin = t
+                if fps:
+                    current = math.floor((t - origin) * fps + 1e-6)
+                    if current < slot:
+                        continue
+                    slot = current + 1
+            pixels = frame if defer_conversion else frame.to_ndarray(format="bgr24")
+            yield (t, pixels) if with_time else pixels
 
 
-def latest(source,stop,timeout,reconnect):
+def latest(source,stop,timeout,reconnect,defer_conversion=False):
     """Bound live latency to one queued frame. Never log the source URL."""
     done = Event()
     queue = Queue(maxsize=1)
@@ -47,7 +63,7 @@ def latest(source,stop,timeout,reconnect):
     def reader():
         while not (done.is_set() or stop.is_set()):
             try:
-                with closing(frames(source,timeout,stop=done)) as it:
+                with closing(frames(source,timeout,stop=done,defer_conversion=defer_conversion)) as it:
                     for frame in it:
                         if done.is_set() or stop.is_set():
                             return
@@ -64,7 +80,8 @@ def latest(source,stop,timeout,reconnect):
                     errors.append(type(exc).__name__)
                     return
                 LOG.warning("Capture interrupted, reconnecting")
-            except Exception as exc:
+            # Propagate worker failures by type only, since messages may contain credentials.
+            except Exception as exc:  # noqa: BLE001
                 errors.append(type(exc).__name__)
                 return
             if not reconnect or done.wait(.5):
@@ -85,22 +102,41 @@ def latest(source,stop,timeout,reconnect):
         worker.join(timeout+1)
 
 
-def stream(recognizer,source,fps=None,reconnect=True,timeout=5.,**options):
-    """Process a file or live stream, with a tracker isolated per invocation."""
+def stream(recognizer,source,fps=None,reconnect=True,timeout=5.,reuse_identical=False,**options):
+    """Track by media time for files. Optionally reuse OCR on byte-identical frames."""
     if timeout<=0 or (fps is not None and fps<=0):
         raise ValueError("Expected positive timeout and fps")
     live = isinstance(source,int) or "://" in str(source)
     tracker = Tracker(**options)
-    iterator = latest(source,recognizer.stop,timeout,reconnect) if live else frames(source,timeout,fps,recognizer.stop)
+    deferred = live and not isinstance(source,int)
+    iterator = latest(source,recognizer.stop,timeout,reconnect,defer_conversion=deferred) if live else frames(source,timeout,fps,recognizer.stop,with_time=True)
+    previous = None
+    cached = []
+    if reuse_identical:
+        import numpy as np
     due = 0.
     try:
         with closing(iterator):
             for frame in iterator:
+                now = None
+                if not live:
+                    now, frame = frame
                 if live and fps:
                     if monotonic()<due:
                         continue
                     due = monotonic()+1/fps
-                yield from tracker.update(recognizer.recognize(frame))
+                if deferred:
+                    frame = frame.to_ndarray(format="bgr24")
+                if reuse_identical and previous is not None and np.array_equal(previous, frame):
+                    results = deepcopy(cached)
+                    for result in results:
+                        result.processing_ms = 0.
+                else:
+                    results = recognizer.recognize(frame)
+                    if reuse_identical:
+                        previous = frame.copy()
+                        cached = deepcopy(results)
+                yield from tracker.update(results, now=now)
     finally:
         tracker.finish()
 

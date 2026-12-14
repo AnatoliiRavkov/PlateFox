@@ -95,69 +95,61 @@ class ModelManager:
                 tmp.unlink(missing_ok=True)
         return path
 
-    def upstream(self, profile, trust_first_download=False):
-        """Resolve experimental GitHub releases. Trust GitHub digests on first use."""
-        if profile not in ("nano", "balanced", "accurate"):
-            raise ValueError("Unknown model profile")
-        folder = self.root/profile
-        manifests = [folder/"detector.json", folder/"ocr.json"]
-        if all(p.exists() for p in manifests):
-            return manifests
-        if not self.download:
-            raise FileNotFoundError(f"Run platevision models download {profile}")
-        import yaml
+    def upstream(self, profile, trust_first_download=False, *, detector_only=False):
+        """Resolve pinned assets. The legacy trust flag cannot disable checks."""
+        configs = profile_configs(profile)
+        folder = self.root / profile
+        paths = [folder / "detector.json", folder / "ocr.json"]
+        if detector_only:
+            paths, configs = paths[:1], configs[:1]
+        payloads = [json.dumps(cfg, indent=2).encode() for cfg in configs]
+        if all(p.is_file() and p.read_bytes() == data for p, data in zip(paths, payloads)):
+            return paths
+        for cfg in configs:
+            self.fetch(cfg["source"], cfg["file"], cfg["sha256"])
         folder.mkdir(parents=True, exist_ok=True)
-        size = dict(nano=384, balanced=512, accurate=640)[profile]
-        ocr = "cct_" + ("s" if profile=="accurate" else "xs") + "_v1_global"
-        with lock(folder/"install.lock"):
-            for path, repo, tag, stem in zip(manifests, ["open-image-models","fast-plate-ocr"],
-                                              ["assets","arg-plates"],
-                                              [f"yolo-v9-t-{size}-license-plates-end2end",ocr]):
-                api = f"https://api.github.com/repos/ankandrew/{repo}/releases/tags/{tag}"
-                with urlopen(api, timeout=20) as response:
-                    assets = {a["name"]:a for a in json.load(response)["assets"]}
+        with lock(folder / "install.lock"):
+            for path, data in zip(paths, payloads):
+                with tempfile.NamedTemporaryFile(dir=folder, delete=False) as fp:
+                    tmp = Path(fp.name)
+                try:
+                    tmp.write_bytes(data)
+                    tmp.replace(path)
+                finally:
+                    tmp.unlink(missing_ok=True)
+        return paths
 
-                def get_asset(name):
-                    a = assets[name]
-                    pins = {
-                        "cct_s_v1_global.onnx":"5c95b3231fff415b05cb48a3a39fab7c009364c2ee441bef092e0162ab75ea74",
-                        "cct_xs_v1_global.onnx":"c1ae2ae031b10f8ab7ed6e3cdaf8d9c753477e299dbad3579c8f705a7d882134",
-                        ocr+"_plate_config.yaml":"8ade332ef026520a3360a7c154cc10be664bee25482f3997bce34a7007b4786e",
-                    }
-                    sha = pins.get(name) or (a.get("digest") or "").removeprefix("sha256:")
-                    if not sha:
-                        if not trust_first_download:
-                            raise ValueError("No upstream digest. Review source before --trust-first-download")
-                        url = a["browser_download_url"]
-                        if not url.startswith("https://github.com/ankandrew/"):
-                            raise ValueError("Unexpected release host")
-                        with urlopen(url,timeout=30) as response:
-                            data = response.read(a["size"]+1)
-                        if len(data)!=a["size"]:
-                            raise ValueError("Incomplete asset")
-                        sha = hashlib.sha256(data).hexdigest()
-                        target = self.root/sha/name
-                        target.parent.mkdir(parents=True,exist_ok=True)
-                        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as fp:
-                            fp.write(data)
-                        Path(fp.name).replace(target)
-                    self.fetch(a["browser_download_url"], name, sha)
-                    return a["browser_download_url"], sha
 
-                url, sha = get_asset(stem+".onnx")
-                cfg = dict(file=stem+".onnx", source=url, sha256=sha, schema=1, version=tag,
-                           license="unverified", input=None, outputs=None, color="RGB",
-                           size=[size,size], layout="NCHW", decoder="end2end", scale=1/255,
-                           format="xyxy", alphabet="")
-                if stem == ocr:
-                    name = stem+"_plate_config.yaml"
-                    _, pin = get_asset(name)
-                    meta = yaml.safe_load((self.root/pin/name).read_bytes())
-                    cfg.update(size=[meta["img_width"],meta["img_height"]], layout="NHWC",
-                               color="RGB" if meta.get("image_color_mode")=="rgb" else "GRAY",
-                               decoder="fixed", alphabet=meta["alphabet"], pad=meta["pad_char"],
-                               scale=1, format="probabilities", keep=meta.get("keep_aspect_ratio",False))
-                tmp = path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(cfg, indent=2))
-                tmp.replace(path)
-        return manifests
+# Exact assets from CPU integration run 48959236593.
+DETECTORS = {
+    "nano": (384, "888397b96d761c89db40bc9c305838e8652660f5e282c2cadebbe8d2951a77a8"),
+    "balanced": (512, "746fdd358ec110418775d7c9d8d07910d48b1a21471f92bf4421f6510d6daade"),
+    "accurate": (640, "c3c1026ca7d0585dd88084d68182dd897113712fa734ae1557ca70174440c076"),
+}
+
+
+def profile_configs(profile: str) -> tuple[dict, dict]:
+    """Return the two ONNX contracts without a GitHub API call or YAML dependency."""
+    if profile not in DETECTORS:
+        raise ValueError("Unknown model profile")
+    size, pin = DETECTORS[profile]
+    detector = f"yolo-v9-t-{size}-license-plates-end2end.onnx"
+    if profile == "accurate":
+        ocr = "cct_s_v1_global.onnx"
+        ocr_pin = "5c95b3231fff415b05cb48a3a39fab7c009364c2ee441bef092e0162ab75ea74"
+    else:
+        ocr = "cct_xs_v1_global.onnx"
+        ocr_pin = "c1ae2ae031b10f8ab7ed6e3cdaf8d9c753477e299dbad3579c8f705a7d882134"
+    base = "https://github.com/ankandrew/"
+    common = dict(schema=1, license="unverified", color="RGB")
+    return (
+        dict(**common, file=detector, sha256=pin, version="assets",
+             source=base+"open-image-models/releases/download/assets/"+detector,
+             input="images", outputs=["output0"], size=[size, size], layout="NCHW",
+             decoder="end2end", scale=1/255, format="xyxy", alphabet=""),
+        dict(**common, file=ocr, sha256=ocr_pin, version="arg-plates",
+             source=base+"fast-plate-ocr/releases/download/arg-plates/"+ocr,
+             input="input", outputs=["Identity:0"], size=[128, 64], layout="NHWC",
+             decoder="fixed", scale=1, format="probabilities", keep=False,
+             alphabet="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_", pad="_"),
+    )

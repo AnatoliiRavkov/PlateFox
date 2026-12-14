@@ -1,7 +1,7 @@
 import numpy as np
 
 from .geometry import letterbox
-from .preprocessing import spans, plate_features
+from .preprocessing import spans, plate_features, bgr_tensor
 from .runtime import tensor
 from .types import Detection
 
@@ -93,31 +93,98 @@ def rows(outputs):
                 yield row[:4],row[4],row[5:].reshape(4,2) if len(row)==13 else None
 
 
+def tile_starts(length: int, size: int | None) -> list[int]:
+    """Cover an axis with overlapping full tiles, aligning the last to the edge."""
+    if not size or length <= size:
+        return [0]
+    last = length - size
+    count = (last + int(size*.75) - 1) // int(size*.75)
+    return [round(i * last / count) for i in range(count+1)]
+
+
 class PlateDetector:
     """Run the connected-component classifier or an end-to-end detector."""
-    def __init__(self, network, threshold=.4, iou_threshold=.45, tile_size=None):
+    def __init__(self, network, threshold=.4, iou_threshold=.45, tile_size=None, zoom_threshold=.1):
         self.net, self.threshold, self.iou, self.tile = network, threshold, iou_threshold, tile_size
+        if not 0 < zoom_threshold <= 1:
+            raise ValueError("zoom_threshold must be in (0, 1]")
+        self.zoom_threshold = zoom_threshold
         if tile_size is not None and tile_size<32:
             raise ValueError("Tile size too small")
+
+    def detect_zoom(self, images):
+        """Recheck at most one weak narrow proposal per frame at double scale."""
+        if self.tile or self.net.cfg["decoder"] == "region" or self.threshold <= self.zoom_threshold:
+            return self.detect_batch(images)
+        groups, candidates = self._zoom_candidates(images)
+        return self._merge_zoom(groups, candidates, .70, self.threshold)
+
+    def _merge_zoom(self, groups, candidates, overlap, confidence):
+        return [
+            nms(group + [d for score, d in extra if score >= overlap
+                         and d.confidence >= confidence], self.iou)
+            for group, extra in zip(groups, candidates, strict=True)
+        ]
+
+    def _zoom_candidates(self, images, proposal_scores=None):
+        coarse = PlateDetector(self.net, self.zoom_threshold, self.iou).detect_batch(images)
+        candidates = [[] for _ in images]
+        groups = [[d for d in group if d.confidence >= self.threshold] for group in coarse]
+        crops, offsets = [], []
+        for i, (im, group) in enumerate(zip(images, coarse)):
+            array = isinstance(im, np.ndarray)
+            w, h = im.shape[1::-1] if array else im.size
+            side = max(w, h) // 2
+            if side < 64:
+                continue
+            for d in group:
+                l, t, r, b = d.bbox
+                if d.confidence >= self.threshold or r - l > max(w, h) / 8:
+                    continue
+                x = max(0, min(w - side, (l + r - side) // 2))
+                y = max(0, min(h - side, (t + b - side) // 2))
+                crop = im[y:y+side, x:x+side] if array else im.crop((x, y, x+side, y+side))
+                crops.append(crop)
+                if proposal_scores is not None:
+                    proposal_scores[i] = d.confidence
+                offsets.append((i, x, y, d.bbox))
+                break
+        if not crops:
+            return groups, candidates
+        for (i, x, y, target), group in zip(offsets, self.detect_batch(crops), strict=True):
+            for d in group:
+                l, t, r, b = d.bbox
+                box = (l+x, t+y, r+x, b+y)
+                corners = [(a+x, c+y) for a, c in d.corners] if d.corners else None
+                candidates[i].append((iou(box, target), Detection(box, d.confidence, corners)))
+        return groups, candidates
 
     def detect_batch(self, images):
         """Batch across frames or overlapping tiles and merge by frame."""
         results = [[] for _ in images]
         cfg = self.net.cfg
         tasks, inputs = [], []
+        sizes = []
         for i,im in enumerate(images):
+            bgr = isinstance(im, np.ndarray)
+            width, height = im.shape[1::-1] if bgr else im.size
+            sizes.append((width, height))
             if cfg["decoder"]=="region":
                 for box in proposals(im):
                     tasks.append((i,box))
                     inputs.append(plate_features(im.crop(box)))
                 continue
-            step = int(self.tile*.75) if self.tile else max(im.size)
-            for y in range(0,im.height,step):
-                for x in range(0,im.width,step):
-                    tile = im if not self.tile else im.crop((x,y,min(x+self.tile,im.width),min(y+self.tile,im.height)))
-                    padded, transform = letterbox(tile,cfg["size"])
+            for y in tile_starts(height,self.tile):
+                for x in tile_starts(width,self.tile):
+                    if bgr:
+                        tile = im if not self.tile else im[y:y+self.tile, x:x+self.tile]
+                        data, transform = bgr_tensor(tile, cfg)
+                    else:
+                        tile = im if not self.tile else im.crop((x,y,min(x+self.tile,width),min(y+self.tile,height)))
+                        padded, transform = letterbox(tile,cfg["size"])
+                        data = tensor(padded,cfg)
                     tasks.append((i,(x,y,*transform)))
-                    inputs.append(tensor(padded,cfg))
+                    inputs.append(data)
         for (i,params),out in zip(tasks,self.net.run(inputs) if inputs else []):
             if cfg["decoder"]=="region":
                 score = float(out[0][1])
@@ -125,7 +192,7 @@ class PlateDetector:
                     results[i].append(Detection(params,score))
                 continue
             x,y,px,py,sx,sy = params
-            w,h = images[i].size
+            w,h = sizes[i]
 
             def inverse(a,b):
                 return (float(np.clip(x+(a-px)/sx,0,w)),float(np.clip(y+(b-py)/sy,0,h)))
