@@ -101,3 +101,5 @@ python -m build
 
 [Вимірювання](BENCHMARK.md) · [Обмеження й плани](ROADMAP.md)
 Див. [каталог моделей](docs/model-hub.md) для встановлення українських профілів. Для них потрібен OpenCV. Ваги ua-* поширюються за ліцензією CC BY 4.0 (код лишається під MIT) через реліз ua-models-v1 на GitHub, завантаження з перевіркою SHA256 або з локальної теки. Їх навчено лише на наборах AUTO.RIA Numberplate (ARS Online OU, CC BY 4.0), зокрема нічному наборі Oleksandr Reikin (WOG). Під час поширення ваг зберігайте NOTICE.txt із релізу.
+
+Стабільний API та обмеження перед 1.0: [docs/api-stability.md](docs/api-stability.md). Експериментальні параметри можуть змінитися.
