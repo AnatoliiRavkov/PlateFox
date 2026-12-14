@@ -1,4 +1,4 @@
-# PlateFox 0.2.0
+# PlateFox 0.2.1
 
 PlateVision is now PlateFox. Install this preview from source in a fresh environment. The old Python imports and CLI still work. Avoid installing both distributions in one environment.
 
