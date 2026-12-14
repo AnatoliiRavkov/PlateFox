@@ -49,7 +49,31 @@ def legacy_crops():
                 yield raw, label
 
 
-def cache(out):
+def modern_val():
+    """Yield modern AUTO.RIA validation crops whose hashes are in the cached val split."""
+    from pathlib import Path
+
+    from benchmarks.ua_originals import canonical
+    from training.autoria_sample import blocks, directory
+
+    hashes = set()
+    for path in Path("local/autoria/full").glob("val-*.npz"):
+        with np.load(path) as data:
+            hashes.update(data["hashes"].tolist())
+    if not hashes:
+        raise FileNotFoundError("Missing modern val hashes")
+    with directory() as archive:
+        count = sum("/val/ann/" in i.filename and i.file_size > 0 for i in archive.infolist())
+        for _, pairs in blocks(archive, "val", count):
+            for ann, raw in pairs:
+                digest = hashlib.sha256(raw).hexdigest()
+                if digest in hashes:
+                    hashes.remove(digest)
+                    yield raw, canonical(json.loads(ann)["description"].strip())
+
+
+def cache(out, split="test"):
+    from benchmarks.ua1995_views import validation
     from benchmarks.ua_formats import modern
     from examples.ua_auto import ua_reader
     from platefox.cnn import ensemble
@@ -61,7 +85,9 @@ def cache(out):
     records = []
     with ua_reader() as reader:
         ocr = reader.ocr
-        for kind, source in (("modern", modern()), ("legacy", legacy_crops())):
+        sources = ((("modern", modern()), ("legacy", legacy_crops())) if split == "test"
+                   else (("modern", modern_val()), ("legacy", validation())))
+        for kind, source in sources:
             for raw, label in source:
                 im = read(raw)
                 crop = reader.rectifier.crop(im, Detection((0, 0, *im.size), 1.))
@@ -191,8 +217,8 @@ def verify(route):
 
 def main():
     mode, path = sys.argv[1:3]
-    if mode == "cache":
-        cache(path)
+    if mode in ("cache", "cache-val"):
+        cache(path, "test" if mode == "cache" else "val")
         return
     if mode == "verify":
         lo, hi = map(float, path.split(","))

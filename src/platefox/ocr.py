@@ -93,10 +93,13 @@ def alignment(probs, alphabet, blank, text):
 class PlateOCR:
     """Batched segmented or sequence plate OCR."""
 
-    def __init__(self, network, secondary=None, legacy=None, route=None):
+    def __init__(self, network, secondary=None, legacy=None, route=None,
+                 format_prior=True, threshold=0.7):
         self.net = network
         self.secondary = secondary
         self.legacy = None
+        self.format_prior = format_prior
+        self.threshold = threshold
         if route is not None:
             lo, hi = map(float, route)
             if legacy is None or not lo <= hi:
@@ -206,8 +209,9 @@ class PlateOCR:
         margins = [next(decisions) if row is not None else 0 for row in rows]
         modern = self._read_rows(crops, rows)
         older = self.legacy._read_rows(crops, rows)
+        prior = ua_format_prior() if self.format_prior else None
         return [
-            choose_ua_format(m, l, gap)
+            choose_ua_format(m, l, gap, prior, self.threshold)
             for m, l, gap in zip(modern, older, margins, strict=True)
         ]
 
@@ -308,13 +312,61 @@ def ua_prefix_margin(modern, legacy):
     return gap(modern) - gap(legacy)
 
 
-def choose_ua_format(modern, legacy, margin):
-    """Trust clear prefix evidence, using whole-row scores for ambiguous prefixes."""
+_PRIOR = None
+
+
+def ua_format_prior():
+    """Load the bundled UA format selector (region-code priors and logistic weights)."""
+    global _PRIOR
+    if _PRIOR is None:
+        import json
+        from pathlib import Path
+
+        _PRIOR = json.loads(
+            (Path(__file__).parent / "models" / "ua_format_prior.json").read_text("utf-8")
+        )
+    return _PRIOR
+
+
+def _code_logp(table, code):
+    total = sum(table.values())
+    return float(np.log((table.get(code, 0) + 0.5) / (total + 0.5 * 400)))
+
+
+def ua_modern_probability(modern, legacy, margin, prior, threshold=0.7):
+    """Logistic score that a crop is LLDDDDLL rather than DDDDDLL; > 0 means modern."""
+
+    def mean(item):
+        return float(np.log(np.maximum(item[1], 1e-12)).mean()) if item[1] else -30.0
+
+    def rejected(item):
+        return not item[0] or sum(item[1]) / max(1, len(item[1])) < threshold
+
+    x = np.array([
+        margin,
+        mean(modern) - mean(legacy),
+        _code_logp(prior["modern_prefix"], modern[0][:2]) if modern[0] else -12.0,
+        _code_logp(prior["legacy_suffix"], legacy[0][5:]) if len(legacy[0]) == 7 else -12.0,
+        float(rejected(modern)) - float(rejected(legacy)),
+    ])
+    z = (x - np.asarray(prior["mean"])) / np.asarray(prior["scale"])
+    return float(z @ np.asarray(prior["weights"]) + prior["bias"])
+
+
+def choose_ua_format(modern, legacy, margin, prior=None, threshold=0.7):
+    """Trust clear prefix evidence, using whole-row scores for ambiguous prefixes.
+
+    With ``prior`` (see ua_format_prior) a fitted selector that also weighs how common
+    each reading's region code is replaces the fixed margin rule.
+    """
 
     def score(item):
         return float(np.log(np.maximum(item[1], 1e-12)).mean()) if item[1] else -np.inf
 
-    prefer_legacy = margin < -2 or (margin <= 1 and score(legacy) > score(modern))
+    if prior is not None:
+        prefer_legacy = ua_modern_probability(modern, legacy, margin, prior, threshold) <= 0
+    else:
+        prefer_legacy = margin < -2 or (margin <= 1 and score(legacy) > score(modern))
     if not modern[0] or not legacy[0]:
         return modern if modern[0] else legacy
     winner, other = (legacy, modern) if prefer_legacy else (modern, legacy)

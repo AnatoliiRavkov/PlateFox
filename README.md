@@ -308,3 +308,4 @@ See [Model Hub](docs/model-hub.md) for Ukrainian profile installation, verificat
 
 API stability and 1.0 limitations: [docs/api-stability.md](docs/api-stability.md).
 ua-accurate now caps extra compact-plate retries at 600 network views per frame (retry_views='auto'). On reused development frames this cut P95 latency from 724 to 387 ms and cost 3 of 214 exact compact readings; pass retry_views=None for the previous unbounded behaviour.
+ua-auto chooses between modern and UA-1995 readings with a small bundled selector that also weighs how common each region code is (ua_format_prior=True). On reused AUTO.RIA test crops full-text accuracy rose from 95.73% to 96.40%; pass ua_format_prior=False for the previous rule.
