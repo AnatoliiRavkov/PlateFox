@@ -237,3 +237,9 @@ Owner ran train_cnn_v6.cmd (about 10 min). Val five-view 1847 to 1848/1914, test
 
 ## Val error review, 2026-12-14
 Label noise is small. Rectification truncation by thin vertical bars is real but rare; bridging fix gave no test gain and was reverted. Remaining errors are mostly readable crops misread by the model or unreadable crops.
+
+## Commons labels, 2026-12-14
+Review page focus bug fixed. 40 files labeled; mostly plate specimens, so no road accuracy claim. OCR on labeled boxes 17/22 standard formats. Independent road data still missing.
+
+## Close-up OCR fallback, 2026-12-14
+Empty frames shaped like a plate are read whole (closeup_ocr=True). Val crops 0 to 484/500 exact, 1 false read on 4488 non-plate strips, Commons exact 0 to 17/35. 123 passed, 12 skipped.

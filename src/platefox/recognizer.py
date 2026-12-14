@@ -36,7 +36,8 @@ class PlateRecognizer:
                  ua_1995_manifest: str | Path | None=None, low_light_retry: bool=False,
                  ua_format_route: tuple[float, float] | None=None,
                  retry_views: int | str | None="auto",
-                 ua_format_prior: bool=True):
+                 ua_format_prior: bool=True,
+                 closeup_ocr: bool=True):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         if isinstance(model,str) and model in PROFILES:
@@ -69,6 +70,7 @@ class PlateRecognizer:
         if retry_views is not None and (not isinstance(retry_views, int) or retry_views < 0):
             raise ValueError("retry_views must be a non-negative integer or None")
         self.retry_views = retry_views
+        self.closeup_ocr = closeup_ocr
         self._retry_left: int | None = None
         if field_candidates is not None and (not isinstance(field_candidates,int) or field_candidates < 1):
             raise ValueError("field_candidates must be a positive integer")
@@ -338,9 +340,22 @@ class PlateRecognizer:
                         recover_three_rows(self, frame, output, start, cached)
                 finally:
                     self._retry_left = None
+        if self.closeup_ocr:
+            self._closeup(frames, results, start)
         if self.fallback is not None:
             self._fallback_batch(images, results, start)
         return results
+
+    def _closeup(self, frames, results, start):
+        """Read an empty, plate-shaped frame as one crop: the plate fills the photo."""
+        for i, frame in enumerate(frames):
+            if results[i]:
+                continue
+            h, w = frame.shape[:2] if isinstance(frame, np.ndarray) else frame.size[::-1]
+            if not 2.5 <= w / max(1, h) <= 7:
+                continue
+            found = self._predict([frame], [[Detection((0, 0, w, h), 1.)]], start)[0]
+            results[i] = [p for p in found if p.recognition_confidence >= max(.9, self.threshold)]
 
     def _fallback_batch(self, images, results, start):
         """Ask a caller-owned reader only for frames with missing or uncertain results."""
