@@ -48,6 +48,45 @@ def prepare(license_id):
     payload = json.dumps(configs, indent=2, sort_keys=True) + "\n"
     (target / "ua-hub.json").write_bytes(payload.encode())
     Path("src/platefox/ua-hub.json").write_bytes(payload.encode())
+    (target / "NOTICE.txt").write_bytes(notice(configs, license_id).encode())
+
+
+SOURCES = """\
+Training data (all CC BY 4.0, https://creativecommons.org/licenses/by/4.0/):
+
+* AUTO.RIA Numberplate OCR UA Dataset, Copyright 2018-2025 by ARS Online OU.
+  https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip
+* AUTO.RIA Numberplate OCR UA Dataset (UA-1995), Copyright 2018-2023 by ARS Online OU.
+  https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-1995-2023-02-06.zip
+* AUTO.RIA Numberplate Dataset, Copyright 2018-2025 by ARS Online OU, including the
+  annotated dataset '1K Car Number Plates in Low-Light Conditions' contributed by
+  Oleksandr Reikin (WOG developer).
+  https://nomeroff.net.ua/datasets/autoriaNumberplateDataset-2026-01-13.zip
+
+License texts were read from license.txt inside each archive. The licensors do not
+endorse PlateFox. Changes: images were converted to grayscale, cropped, rectified,
+resized and filtered; annotations were transformed; the data was used to train new
+neural networks. No images or labels are included in these files.
+"""
+
+
+def notice(configs, license_id):
+    """Attribution and change notice shipped next to the released weights."""
+    lines = [
+        "PlateFox Ukrainian model weights, release ua-models-v1",
+        "",
+        f"Weights license: {license_id}. Copyright 2026 PlateFox contributors.",
+        "https://creativecommons.org/licenses/by/4.0/ . When you redistribute these",
+        "weights or models derived from them, keep this notice, credit PlateFox and",
+        "the AUTO.RIA sources below, and indicate your changes.",
+        "PlateFox source code is MIT licensed separately.",
+        "",
+        "Files (SHA256):",
+        *[f"  {c['file']}  {c['sha256']}  {c['training_source']}" for c in configs.values()],
+        "",
+        SOURCES,
+    ]
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

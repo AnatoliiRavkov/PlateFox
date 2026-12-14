@@ -12,7 +12,7 @@
     "format": "probabilities",
     "input": "image",
     "layout": "NCHW",
-    "license": "LicenseRef-Pending",
+    "license": "CC-BY-4.0",
     "outputs": [
       "prob"
     ],
@@ -54,7 +54,7 @@
     },
     "input": "image",
     "layout": "NCHW",
-    "license": "LicenseRef-Pending",
+    "license": "CC-BY-4.0",
     "low_light_aug": true,
     "outputs": [
       "detections"
@@ -87,7 +87,7 @@
     "format": "probabilities",
     "input": "image",
     "layout": "NCHW",
-    "license": "LicenseRef-Pending",
+    "license": "CC-BY-4.0",
     "outputs": [
       "prob"
     ],
@@ -123,7 +123,7 @@
     "glyph_vote": true,
     "input": "image",
     "layout": "NCHW",
-    "license": "LicenseRef-Pending",
+    "license": "CC-BY-4.0",
     "outputs": [
       "prob"
     ],
@@ -159,7 +159,7 @@
     "improved_run": true,
     "input": "image",
     "layout": "NCHW",
-    "license": "LicenseRef-Pending",
+    "license": "CC-BY-4.0",
     "outputs": [
       "prob"
     ],

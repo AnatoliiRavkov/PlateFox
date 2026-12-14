@@ -1,6 +1,6 @@
 ﻿# PlateFox Model Hub
 
-The 0.1.0a4 working tree supports pinned Ukrainian profiles. Public distribution of the weights is pending. The wheel includes manifests only. Install the OpenCV extra and use a local directory of verified ONNX exports.
+PlateFox supports pinned Ukrainian profiles. The wheel includes manifests only. The weights are published as the GitHub release [ua-models-v1](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v1) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Copyright 2026 PlateFox contributors. They were trained only on the AUTO.RIA Numberplate datasets, Copyright 2018-2025 ARS Online OU, CC BY 4.0, including the low-light set contributed by Oleksandr Reikin (WOG). When you redistribute the weights, keep NOTICE.txt from the release and credit these sources. The code stays MIT. Install the OpenCV extra. `models download` fetches over HTTPS and checks SHA256; `--from-dir` imports the same files without network access.
 
 | Profile | Size, bytes | Intended use |
 |---|---:|---|
@@ -16,7 +16,8 @@ Names describe processing modes. They do not guarantee relative accuracy. The ex
 python -m pip install ".[opencv]"
 platefox models list
 platefox models info ua-auto
-platefox models download ua-auto --from-dir local/ua-models-v1
+platefox models download ua-auto
+platefox models download ua-auto --from-dir path/to/ua-models-v1
 platefox models verify ua-auto
 platefox doctor --model ua-auto
 ~~~

@@ -437,3 +437,31 @@ Run python -m benchmarks.ua_formats with local research weights. AUTO.RIA origin
 
 ## PlateFox local Model Hub smoke test
 First ten samples from each cited iterator. Modern test crops via benchmarks.ua_formats.modern yielded 8/10 ua-nano, 9/10 ua-balanced and 9/10 ua-auto. UA-1995 validation crops via benchmarks.ua1995_views.validation yielded 10/10 for ua-auto and ua-1995. First ten development photos via benchmarks.ua_originals.samples yielded 10/10 for ua-accurate, requiring exact canonical text and IoU >= 0.5. Small functional checks only. No combined accuracy estimate.
+
+## 0.2.0rc1 release checks (Windows 10 x64, CPython 3.12.10, ORT 1.32 CPU)
+
+Synthetic MP4 stability test via python -m benchmarks.video_soak --cycles 50 --frames 100. One warmup cycle then 5000 frames in 50.54 seconds, repeated 640x360 synthetic scene, default bundled profile, OCR reuse disabled, 2 intra-op threads. RSS sampled after each file, 99,815,424 bytes initially and 99,971,072 at finish and sampled maximum. Process threads 27 to 28. Short sample only. No claim of continuous 24-hour operation.
+
+RTSP failure handling via python -m benchmarks.rtsp_stall with a loopback TCP server that accepts connections but never replies. Timeout parameter 0.5 s. Failure returned in 0.765 s without reconnect. With reconnect a second connection was observed and the test stopped after 1.110 s. This covers handshake stalls only.
+
+Separate real low-light AUTO.RIA test_wog detector evaluation using benchmarks.detector_v2.measure on cached 512 frames, 2 threads. 156 frames, 157 labeled plates. ua-balanced matched 101/157 (64.33%) with 101 predictions. ua-accurate matched 106/157 (67.52%) with 106 predictions. On 13 boxes under 48 pixels wide the results were 4 and 6 matches respectively. IoU threshold 0.5. These frames have been evaluated previously. No OCR ground truth. No comparison against fresh camera data.
+
+### Low-light detection retry (opt-in, 2026-12-14)
+python -m benchmarks.night_detect, CPU, 2 intra-op threads, OpenCV, cached 512 grayscale frames from local/detection-v2, Hub profiles from local/hub-installed. Rule selected on validation only (benchmarks.night_cache + benchmarks.night_eval, grid over CLAHE/gamma/stretch, brightness gate, support and acceptance scores) and then frozen; WOG replayed once. Rule: frames with mean luminance < 100 get a CLAHE copy (clip 3, 8x8, luminance only); an equalized box is accepted only if the original frame has a proposal at score >= 0.05 with IoU >= 0.5, score = mean of both >= detection threshold, merged by NMS in original coordinates.
+Validation misses before the change: 211 for ua-balanced, 183 in day frames, 116 narrower than 48 px, 118 with best raw score 0.25-0.40, 56 with no proposal at all. Validation has only 256 dim frames (mean < 100), 6 below 60. Lighting is not the main cause of validation misses.
+|Profile|Split|Off hits/labels, preds|On hits/labels, preds|Neg. frames with FP off/on|
+|-|-|-|-|-|
+|ua-balanced|val day (1906 fr.)|1146/1329, 1285|unchanged (gate not triggered)|88/657 both|
+|ua-balanced|val dim (256 fr.)|144/172, 162|148/172, 169|9/91 vs 10/91|
+|ua-balanced|WOG (156 fr.)|101/157, 101|108/157, 108 (small 4 to 5/13)|no negatives|
+|ua-accurate|val day|1161/1329, 1305|unchanged|90/657 both|
+|ua-accurate|val dim|146/172, 165|149/172, 170|9/91 vs 10/91|
+|ua-accurate|WOG|106/157, 106|113/157, 113 (small 6 to 7/13)|no negatives|
+WOG recall 64.33% to 68.79% (balanced) and 67.52% to 71.97% (accurate), precision stays 100% on WOG but val-dim precision falls 88.89% to 87.57% (balanced) and 88.48% to 87.65% (accurate). Latency on WOG, same process, 3 interleaved repeats: balanced median/P95 13.7/19.1 to 29.5/49.6 ms, accurate 15.6/31.5 to 41.0/70.1 ms (one or two extra detector passes on dim frames). Day frames add the brightness check and low-threshold postprocessing, about +1 to +3 ms median in single runs. RSS rose about 8 to 17 MB within the benchmark process; absolute RSS (~1.8 GB) is dominated by the cached frames held in memory, so no absolute footprint claim. Kept off by default: validation gain is small (3 to 4 plates with 1 extra FP frame) and WOG has been seen before. No night negative frames and no fresh night camera data are available, so night false-positive rate is unmeasured. Results in local/night-detect.jsonl.
+
+### Cheaper UA format routing (opt-in, 2026-12-14)
+python -m benchmarks.ua_routing cache local/ua-routing.pkl, then eval and verify " -3,2". Same crops as benchmarks.ua_formats: 2056 modern AUTO.RIA test crops and 2088 UA-1995 test crops, CPU 2 threads. The cache replays the current auto path exactly (format 4071, exact 3967). Routing rule: one plain view per network, prefix margin > 2 reads only the modern OCR, < -3 only UA-1995, otherwise the current five-view comparison plus both readers. Thresholds selected on even-indexed crops; odd-indexed crops (2072) gave current 1977 exact, 89 wrong, 6 missed vs routed 1976, 90, 6. Unclear crops sent to the full path: 236/4141 (5.7%).
+End-to-end recognize_plate on all 4144 crops: current format 4071, exact 3967, returned 4133 (11 rejects) vs routed format 4070, exact 3966, returned 4133. Wrong format choice 73 vs 74 (1.76% vs 1.79%). Latency mean/median/P95 23.98/18.91/58.85 ms vs 13.14/8.49/39.63 ms. Per stage means from the cache: crop tensor 2.95, single views 0.58, five-view margins 1.79, modern read 1.56, UA-1995 refined read 9.98 ms. Both sets were already used for earlier tuning; no fresh labels. Default unchanged; PlateRecognizer(ua_format_route=(-3, 2)) enables it.
+
+### Live soak harness
+benchmarks.live_soak and live_soak.cmd: bounded run (max 48 h) on PLATEFOX_SOAK_SOURCE or a looped --file, JSON line every --sample seconds with RSS, threads, handles, processed frames, plate count and reconnects. No URL or plate text logged. Self-test only: 122 s on a looped synthetic 640x360 MP4, ua-balanced, fps 5, 9116 frames, RSS 106.0 MB at 10 s and 105.4 MB at end, threads 20 to 16 and handles 312 to 306 after the stop. No real camera run yet.

@@ -202,3 +202,16 @@ PlateFox 0.1.0a3 local rename. Canonical platefox package and CLI, legacy platev
 
 ## Local Model Hub 0.1.0a4
 Five profiles, five distinct ONNX exports, SHA256 verification, local import and offline use, shared cache and CLI. Built wheel/sdist and verified wheel upgrade in .venv-platefox on Windows with OpenCV. Real profile smoke checks in BENCHMARK.md. 108 tests passed, 12 skipped. Public downloads disabled for pending weights. Next confirm weight license, regenerate the catalog, publish approved assets with attribution and verify HTTPS from an empty cache before publishing the package.
+
+## 0.2.0rc1
+GitHub branch release/0.2.0-rc1. Fixed cross-platform perspective differences by computing the transform relative to an identical region for Pillow and BGR arrays. Two new edge cases with fractional corners. Locally 110 passed, 12 skipped. Ruff and mypy passed under project settings. Built both archives, verified 7 bundled SHA256 pins and checked clean base install plus upgrade with OpenCV. Synthetic stream, RTSP stall and WOG results in BENCHMARK.md. Stable release blockers include publication rights for the local weights, verification of public downloads, independent camera evaluation and prolonged live testing.
+Released v0.2.0rc1 as a GitHub pre-release only. All 25 CI jobs passed on 18e68e47b096c7a8dbcd956f360dce94b50e11e5, including 24 platform/interpreter combinations. Source archive and wheel passed twine check --strict. No PyPI release or public AUTO.RIA weights.
+
+## Low-light detection retry, 2026-12-14
+Optional PlateRecognizer(low_light_retry=True): CLAHE copy of dim frames, accept only boxes confirmed by a weak original proposal, NMS in original coordinates. Selected on validation only. WOG balanced 101 to 108/157, accurate 106 to 113/157, 0 false positives; day validation unchanged; dim validation +4/+3 plates and +1 negative frame with FP. Latency about 2 to 2.6x on dim frames. Default unchanged pending fresh night data with negatives. 113 passed, 12 skipped. Copied to local/release-fox uncommitted (113 passed there); root BENCHMARK.md/PROGRESS.md not yet transferred.
+
+## UA format routing and soak harness, 2026-12-14
+Optional ua_format_route=(-3, 2): one cheap view per OCR decides the format, both readers only for 5.7% unclear crops. 4144 reused crops: exact 3967 to 3966, format 4071 to 4070, mean latency 24.0 to 13.1 ms. Default unchanged. Added benchmarks/live_soak.py and live_soak.cmd for a bounded 24-hour stream test; verified only on a looped synthetic file. 114 passed, 12 skipped.
+
+## ua-models-v1 license, 2026-12-14
+Owner chose CC BY 4.0 for the weights. Rechecked the three archive license.txt files and the training chain (own architectures from random init, AUTO.RIA data only). Catalog regenerated with CC-BY-4.0, SHA256 unchanged, NOTICE.txt and RELEASE_NOTES.md in local/ua-models-v1. benchmarks/hub_release_check.py passes in mirror mode (5 downloads, repair, offline reopen, shared cache). Not published: no gh CLI and no token use; owner runs publish_ua_models.cmd. Do not merge the catalog change before the release assets exist. 114 passed, 12 skipped.

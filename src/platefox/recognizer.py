@@ -33,7 +33,8 @@ class PlateRecognizer:
                  fallback: "PlateRecognizer | None"=None, fallback_threshold: float=.95,
                  field_ocr_manifest: str | Path | None=None,
                  field_candidates: int | None=None, three_row_retry: bool=False,
-                 ua_1995_manifest: str | Path | None=None):
+                 ua_1995_manifest: str | Path | None=None, low_light_retry: bool=False,
+                 ua_format_route: tuple[float, float] | None=None):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         if isinstance(model,str) and model in PROFILES:
@@ -68,6 +69,7 @@ class PlateRecognizer:
         self.fallback_threshold = fallback_threshold
         self.compact_retry = compact_retry
         self.adaptive_zoom = adaptive_zoom
+        self.low_light_retry = low_light_retry
         self.refine_corners = refine_corners
         self.multiscale = multiscale
         if sum((ua_standard,ua_sequence,ocr_manifest is not None))>1:
@@ -105,7 +107,9 @@ class PlateRecognizer:
                      and cfg["layout"] == "NCHW" and cfg["color"] in ("RGB", "BGR", "GRAY"))
         secondary = Network(secondary_ocr,manager,device,intra_op_num_threads,inter_op_num_threads) if secondary_ocr else None
         legacy = Network(Path(ua_1995_manifest),manager,device,intra_op_num_threads,inter_op_num_threads) if ua_1995_manifest else None
-        self.ocr = PlateOCR(ocr,secondary,legacy)
+        if ua_format_route is not None and legacy is None:
+            raise ValueError("ua_format_route requires ua-auto or ua_1995_manifest")
+        self.ocr = PlateOCR(ocr,secondary,legacy,ua_format_route)
         self.compact_net = None
         if compact_ocr_manifest is not None:
             compact = Network(Path(compact_ocr_manifest), manager, device,
@@ -173,6 +177,10 @@ class PlateRecognizer:
     def _detect(self,frames,detector=None):
         if self.adaptive_zoom and detector is None:
             groups = self.detector.detect_zoom(frames)
+            if self.low_light_retry:
+                groups = self.detector.retry_low_light(frames, groups)
+        elif self.low_light_retry and detector is None:
+            groups = self.detector.detect_low_light(frames)
         else:
             groups = (detector or self.detector).detect_batch(frames)
         if self.multiscale and detector is None:
