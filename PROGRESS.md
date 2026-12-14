@@ -231,3 +231,9 @@ Owner approved. PR #2 (version bump, CHANGELOG) merged as 6b99aee; CI 24/25, mac
 
 ## UA format prior, 2026-12-14
 Owner asked to improve accuracy beyond the plan. Largest crop-level loss was modern plates read as UA-1995. New bundled selector (models/ua_format_prior.json) fitted on val, default for ua-auto: test full text 3967 to 3995/4144, format 4071 to 4098, wrong 166 to 130. OCR-gated weak detections measured on val (+14/211), not implemented. Remaining errors mostly need retraining (not started).
+
+## OCR v6 hard-example fine-tune, 2026-12-14
+Owner ran train_cnn_v6.cmd (about 10 min). Val five-view 1847 to 1848/1914, test 1966 to 1969: no meaningful gain, v4 retained, defaults unchanged. UA-1995 equivalent not prepared.
+
+## Val error review, 2026-12-14
+Label noise is small. Rectification truncation by thin vertical bars is real but rare; bridging fix gave no test gain and was reverted. Remaining errors are mostly readable crops misread by the model or unreadable crops.
