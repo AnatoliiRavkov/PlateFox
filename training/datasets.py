@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from platevision.model_manager import ModelManager
+from platefox.model_manager import ModelManager
 
 
 def main():

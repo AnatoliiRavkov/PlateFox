@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def test_restore_blurred_and_keep_good():

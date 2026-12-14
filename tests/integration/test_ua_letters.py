@@ -5,8 +5,8 @@ import pytest
 from PIL import Image
 
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
-from platevision.cyrillic import lower_pair
+from platefox import PlateRecognizer
+from platefox.cyrillic import lower_pair
 
 
 def test_no_letters_on_blank_crop():

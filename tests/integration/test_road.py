@@ -4,8 +4,8 @@ import os
 import pytest
 
 from benchmarks.road_cpu import EXPECTED, samples
-from platevision import PlateRecognizer
-from platevision.model_manager import ModelManager
+from platefox import PlateRecognizer
+from platefox.model_manager import ModelManager
 
 
 @pytest.mark.parametrize("model", ["nano","balanced","accurate"])
@@ -16,7 +16,7 @@ def test_offline_road(model,backend,monkeypatch):
         pytest.skip("Run python -m benchmarks.road_cpu --download first")
     if backend == "opencv":
         pytest.importorskip("cv2")
-    monkeypatch.setattr("platevision.model_manager.urlopen",
+    monkeypatch.setattr("platefox.model_manager.urlopen",
                         lambda *a,**k: pytest.fail("Offline mode used network"))
     images = samples(ModelManager(root,offline=True))
     with PlateRecognizer(model=model,model_dir=root,offline=True,device="cpu",

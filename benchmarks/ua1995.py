@@ -1,4 +1,4 @@
-"""Evaluate frozen PlateVision OCR on the AUTO.RIA UA-1995 test split."""
+"""Evaluate frozen PlateFox OCR on the AUTO.RIA UA-1995 test split."""
 
 import copy
 import hashlib
@@ -75,12 +75,13 @@ def unpack(z, items):
         yield Path(item.filename).stem, z.read(entry)
 
 
-def evaluate(ctc=False, manifest=None):
+def evaluate(ctc=False, manifest=None, auto=False):
     from collections import Counter
 
     from benchmarks.ua_originals import canonical, directory, records, values
     from examples.compact_local import local_reader
-    from platevision import PlateRecognizer
+    from examples.ua_auto import ua_reader as auto_reader
+    from platefox import PlateRecognizer
 
     blocked = {canonical(t) for t in values("local/autoria/full", "texts")}
     hashes = values("local/autoria/full", "hashes")
@@ -97,7 +98,9 @@ def evaluate(ctc=False, manifest=None):
     with (
         zipfile.ZipFile(io.BytesIO(block(START, SIZE))) as z,
         (
-            PlateRecognizer(
+            auto_reader()
+            if auto
+            else PlateRecognizer(
                 device="cpu",
                 offline=True,
                 intra_op_num_threads=2,
@@ -128,6 +131,7 @@ def evaluate(ctc=False, manifest=None):
                 result = reader.recognize_plate(raw)
                 if result:
                     counts["returned"] += 1
+                    counts["format"] += int(len(result.raw_text) == 7)
                     counts["exact"] += int(canonical(result.text) == label)
     if labels:
         raise ValueError("Missing test images")

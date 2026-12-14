@@ -7,9 +7,9 @@ from time import perf_counter
 
 import numpy as np
 
-from platevision.cnn import ensemble, perspective
-from platevision.model_manager import ModelManager
-from platevision.runtime import Network
+from platefox.cnn import ensemble, perspective
+from platefox.model_manager import ModelManager
+from platefox.runtime import Network
 
 
 def main():

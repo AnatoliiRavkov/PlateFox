@@ -1,6 +1,6 @@
 import numpy as np
 
-from platevision.detector import PlateDetector
+from platefox.detector import PlateDetector
 
 
 def test_zoom_batch_offsets_and_threshold():
@@ -28,7 +28,7 @@ def test_zoom_batch_offsets_and_threshold():
 
 
 def test_zoom_merge_does_not_mutate_baseline():
-    from platevision.types import Detection
+    from platefox.types import Detection
 
     detector = PlateDetector(None)
     base = [[]]

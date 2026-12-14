@@ -1,5 +1,5 @@
 import os
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer() as r:
     for item in r.stream(os.environ["CAMERA_URL"],fps=5,min_confirmations=2):

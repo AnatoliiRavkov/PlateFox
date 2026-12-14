@@ -1,4 +1,4 @@
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer() as r:
     for item in r.stream(0,fps=5):

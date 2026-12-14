@@ -11,7 +11,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from platevision.compact_glyphs import glyph_rows
+from platefox.compact_glyphs import glyph_rows
 from training.compact_data import ROOT, select
 from training.corner_data import PIN, URL
 from training.train_cnn import ABC

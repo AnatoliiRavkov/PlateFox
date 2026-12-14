@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from platevision import cnn
+from platefox import cnn
 
 
 def test_refine_rows_preserves_order(monkeypatch):

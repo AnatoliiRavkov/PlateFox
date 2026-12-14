@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from benchmarks.ua_extra import fixtures
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def test_word_skip_blank_and_close():

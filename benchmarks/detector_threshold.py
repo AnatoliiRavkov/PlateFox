@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from benchmarks.detector_v2 import measure
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 ROOT = Path("local/detection-v2")
 

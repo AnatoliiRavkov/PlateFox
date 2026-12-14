@@ -7,16 +7,16 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from platevision.detector import iou, nms
-from platevision.geometry import letterbox, order, PlateRectifier
-from platevision.model_manager import ModelManager
-from platevision.ocr import beam_search, decode
-from platevision.preprocessing import read
-from platevision.runtime import provider
-from platevision.stream import latest
-from platevision.tracker import Tracker
-from platevision.types import Detection, PlateResult
-from platevision.validator import PlateValidator
+from platefox.detector import iou, nms
+from platefox.geometry import letterbox, order, PlateRectifier
+from platefox.model_manager import ModelManager
+from platefox.ocr import beam_search, decode
+from platefox.preprocessing import read
+from platefox.runtime import provider
+from platefox.stream import latest
+from platefox.tracker import Tracker
+from platefox.types import Detection, PlateResult
+from platefox.validator import PlateValidator
 
 
 def test_geometry():
@@ -65,7 +65,7 @@ def test_validator():
 def test_cache(tmp_path,monkeypatch):
     data = b"test payload"
     sha = hashlib.sha256(data).hexdigest()
-    monkeypatch.setattr("platevision.model_manager.urlopen",lambda *a,**kw:io.BytesIO(data))
+    monkeypatch.setattr("platefox.model_manager.urlopen",lambda *a,**kw:io.BytesIO(data))
     manager = ModelManager(tmp_path,auto_download=True)
     args = "https://example.org/model","a.onnx",sha
     path = manager.fetch(*args)
@@ -88,7 +88,7 @@ def test_invalid(bad):
 
 
 def test_provider(monkeypatch,caplog):
-    monkeypatch.setattr("platevision.runtime.ort.get_available_providers",lambda:["CPUExecutionProvider"])
+    monkeypatch.setattr("platefox.runtime.ort.get_available_providers",lambda:["CPUExecutionProvider"])
     assert provider("cuda")=="CPUExecutionProvider" and "unavailable" in caplog.text
 
 
@@ -114,7 +114,7 @@ def test_reconnect(monkeypatch,caplog):
         if len(calls)==1:
             raise OSError("secret")
         yield 42
-    monkeypatch.setattr("platevision.stream.frames",broken)
+    monkeypatch.setattr("platefox.stream.frames",broken)
     gen = latest("rtsp://secret",Event(),1,True)
     assert next(gen)==42
     gen.close()

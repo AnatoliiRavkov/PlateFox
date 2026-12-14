@@ -7,9 +7,9 @@ from time import perf_counter
 import numpy as np
 
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
-from platevision.recognizer import read_bgr
-from platevision.standard import sequence_tensor
+from platefox import PlateRecognizer
+from platefox.recognizer import read_bgr
+from platefox.standard import sequence_tensor
 
 
 def main():

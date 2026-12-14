@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 
 from benchmarks.road_cpu import REV
-from platevision import PlateRecognizer
-from platevision.model_manager import ModelManager
+from platefox import PlateRecognizer
+from platefox.model_manager import ModelManager
 
 ROAD = [
     (

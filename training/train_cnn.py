@@ -385,9 +385,9 @@ def main():
             "correct_chars": int(hit.sum()),
         }
     if args.v3:
-        from platevision.cnn import ensemble
-        from platevision.model_manager import ModelManager
-        from platevision.runtime import Network
+        from platefox.cnn import ensemble
+        from platefox.model_manager import ModelManager
+        from platefox.runtime import Network
 
         net = Network(folder / "ocr.json", ModelManager(offline=True), "cpu", 2, 1)
         for split in ("val", "test"):

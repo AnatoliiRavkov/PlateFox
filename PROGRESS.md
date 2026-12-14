@@ -185,3 +185,17 @@ Same AUTO.RIA UA-1995 split and exclusions as pilot. 34372 training crops, 9491 
 
 ### UA-1995 refined OCR
 Validation via python -m benchmarks.ua1995_views (978 normalized crops). Exact counts 915 baseline, 920 five views, 928 perspective, 930 adaptive refinement, 958 adaptive plus original crop retry. Selected the last profile on validation. Same frozen weights. Run python -m benchmarks.ua1995 --manifest local/ua1995/full/ocr-refined.json. Same previously evaluated AUTO.RIA test crops, 2026/2088 exact (97.03%), 59 incorrect, 3 abstentions. Additional passes on uncertain inputs, latency not benchmarked. No full-frame evaluation. 97 tests passed, 12 skipped.
+
+### UA-1995 vertical margin retry
+Optional trim_vertical with retry_original, same full weights. Validation 963/978 vs 958. Tested via python -m benchmarks.ua1995 --manifest local/ua1995/full/ocr-trimmed.json on the same AUTO.RIA test crops. 2030/2088 exact (97.22%), 55 wrong, 3 abstentions, +4 exact vs refined. No fresh test set or latency measurement. 98 tests passed, 12 skipped. Next evaluate remaining single-character errors on validation.
+
+### UA-1995 glyph voting
+Opt-in glyph_vote with trim_vertical and retry_original. Validation 969/978 (99.08%), selected on this split. Repeated AUTO.RIA crop test via python -m benchmarks.ua1995 --manifest local/ua1995/full/ocr-vote.json returned 2085, exact 2036/2088 (97.51%), 49 incorrect and 3 abstentions. Six extra exact reads vs trimmed. Same weights, up to twelve additional views on uncertain crops, latency unmeasured. 99 tests passed, 12 skipped.
+
+### UA-1995 repeated view reuse
+Reuse predictions by crop index and pixel rectangle in blocks of 32, discarding each block after voting. Validation retry_original stage only, CPU 2 intra-op threads, 978 crops, same precomputed adaptive outputs, two runs each in ABBA order. Input tensors passed to ONNX 7843 to 5841. Times 1.179/1.192 s before and 0.920/0.886 s after. Maximum absolute probability difference 0. These timings exclude initial OCR and decoding. Full crop test repeated with ocr-vote.json, 2036/2088 exact, 2085 returned. Pilot ensemble did not show a consistent validation advantage. 100 tests passed, 12 skipped. Local changes only.
+
+### Automatic Ukrainian format selection
+Run python -m benchmarks.ua_formats with local research weights. AUTO.RIA original single-line test crops. Modern 2025 archive filtered by cached test hashes, 2056 tested, 2051 returned, 1994 correct formats, 1938 exact (94.26%). UA-1995 same 2088 as above, 2082 returned, 2077 correct formats, 2029 exact (97.17%). Total 4071/4144 correct formats and 3967/4144 exact. Rejects counted as misses. Separate from compact frames. Tested both whole-row confidence and prefix margin on these sets, so further evaluation needs new data. Both OCRs run, latency unmeasured. Legacy alone got seven more exact than auto on the old set. 102 tests passed, 12 skipped. Local version only.
+Naming and competitor review in docs/naming-and-competitors.md. No rename or release performed.
+PlateFox 0.1.0a3 local rename. Canonical platefox package and CLI, legacy platevision aliases, unchanged model cache. Built sdist and wheel. Windows clean .venv-platefox install, pip check, SHA256, inference and old imports verified. 103 passed, 12 skipped. No public migration yet.

@@ -2,9 +2,9 @@ from unittest.mock import Mock
 
 from PIL import Image
 
-from platevision.geometry import PlateRectifier
-from platevision.stacked import recover_rows
-from platevision.types import Detection
+from platefox.geometry import PlateRectifier
+from platefox.stacked import recover_rows
+from platefox.types import Detection
 
 
 def retry(text, variants):

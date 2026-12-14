@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from platevision.fields import fields
+from platefox.fields import fields
 from training.compact_data import ROOT, select
 from training.corner_data import PIN, URL
 from training.train_cnn import ABC, Context, Reader, save_model

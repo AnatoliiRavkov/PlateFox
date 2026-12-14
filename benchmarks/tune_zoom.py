@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 
 from benchmarks.detector_threshold import ROOT, PlateRecognizer
-from platevision.detector import iou
+from platefox.detector import iou
 
 
 def score(items, labels):

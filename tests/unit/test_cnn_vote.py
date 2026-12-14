@@ -1,6 +1,6 @@
 import numpy as np
 
-from platevision import cnn
+from platefox import cnn
 
 
 def test_whole_row_vote(monkeypatch):

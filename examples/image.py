@@ -1,5 +1,5 @@
 import sys
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(country="UA") as recognizer:
     for result in recognizer.recognize(sys.argv[1]):

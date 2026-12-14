@@ -54,7 +54,7 @@ def export(name, layers, alphabet, int8=False, directory=None):
         graph += f(1, f(1, tmp)+f(2, src)+f(4, activation if last else "Relu"))
     graph += f(12, value(src, layers[-1][0].shape[1]))
     data = f(1, 8) + f(7, graph) + f(8, f(2, 13))
-    path = Path(directory) if directory else Path(__file__).resolve().parents[1]/"src/platevision/models"
+    path = Path(directory) if directory else Path(__file__).resolve().parents[1]/"src/platefox/models"
     path.mkdir(exist_ok=True)
     (path/(name+".onnx")).write_bytes(data)
     cfg = dict(version="1", schema=1, source="training/train.py", license="MIT",

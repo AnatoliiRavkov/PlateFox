@@ -1,4 +1,6 @@
-# PlateVision 0.1.0a2
+# PlateFox 0.1.0a3
+
+PlateVision теперь называется PlateFox. Устанавливайте эту предварительную версию из исходников в чистом окружении. Старые импорты и команда platevision работают. Устанавливайте только один из двух пакетов в окружение.
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 
@@ -11,8 +13,8 @@
 ~~~text
 python -m pip install .
 python -m pip install ".[video,opencv]"
-platevision doctor
-platevision models verify
+platefox doctor
+platefox models verify
 ~~~
 
 Обязательны NumPy, Pillow и ONNX Runtime. GPU и фреймворки обучения не нужны. Доступность бинарных пакетов и ограничения ОС описаны в [docs/platforms.md](docs/platforms.md).
@@ -21,14 +23,14 @@ platevision models verify
 
 ~~~text
 python -m training.generate local/demo --count 4 --plates 2
-platevision recognize local/demo/20000.jpg --country UA --output local/results.json --annotate local/marked.jpg --crops local/crops
-platevision recognize local/demo --output local/results.csv
-platevision recognize local/demo --output local/results.jsonl
-platevision benchmark --image local/demo/20000.jpg --device cpu
+platefox recognize local/demo/20000.jpg --country UA --output local/results.json --annotate local/marked.jpg --crops local/crops
+platefox recognize local/demo --output local/results.csv
+platefox recognize local/demo --output local/results.jsonl
+platefox benchmark --image local/demo/20000.jpg --device cpu
 ~~~
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(device="cpu", country="auto", offline=True,
                      detection_threshold=0.4, recognition_threshold=0.7,
@@ -48,13 +50,13 @@ with PlateRecognizer(device="cpu", country="auto", offline=True,
 ## Видео и камеры
 
 ~~~text
-platevision video input.mp4 --output result.mp4
-platevision stream 0 --fps 5
+platefox video input.mp4 --output result.mp4
+platefox stream 0 --fps 5
 ~~~
 
 ~~~python
 import os
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(intra_op_num_threads=1) as r:
     for event in r.stream(os.environ["CAMERA_URL"], fps=5, timeout=5,
@@ -71,10 +73,10 @@ with PlateRecognizer(intra_op_num_threads=1) as r:
 
 ~~~text
 python -m pip install ".[opencv]"
-platevision models download balanced
-platevision models verify balanced
-platevision doctor --model balanced
-platevision recognize car.jpg --model balanced --preprocessing opencv --threads 2
+platefox models download balanced
+platefox models verify balanced
+platefox doctor --model balanced
+platefox recognize car.jpg --model balanced --preprocessing opencv --threads 2
 ~~~
 
 При отсутствии файлов проверьте кэш и повторите разрешённую загрузку. Если результат пуст, проверьте detect, затем OCR на вырезке, освещение, наклон и резкость. device принимает auto, cpu, cuda, directml, coreml и openvino. При недоступности провайдера выводится предупреждение и выбирается CPU. Устанавливайте только один вариант ORT. [GPU / JSON](docs/models.md) · [Лицензии](MODEL_SOURCES.md)
@@ -88,7 +90,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 python -m training.train
 python -m training.train_corners
-python -m training.quantize src/platevision/models/glyph.onnx local/optimized.onnx
+python -m training.quantize src/platefox/models/glyph.onnx local/optimized.onnx
 python -m benchmarks.evaluate local/demo/labels.jsonl
 python -m build
 ~~~
@@ -100,7 +102,7 @@ python -m build
 Экспериментальный режим для локальных моделей после train_compact.cmd (требует подготовленные данные AUTO.RIA, веса v4 и зависимости обучения). Второй OCR загружается при обработке компактных вариантов. Веса не входят в пакет.
 
 ```python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(
     detector_manifest="local/detection-v2/full/detector.json",
@@ -152,7 +154,7 @@ python examples/compact_local.py car.jpg
 Для уже вырезанных однострочных номеров из пяти цифр и двух букв используйте отдельный профиль. Он требует локальные файлы проекта. Веса не включены в wheel.
 
 ```python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(
     device="cpu", offline=True,
@@ -166,3 +168,15 @@ with PlateRecognizer(
 
 На Windows в рабочем окружении проекта с зависимостями обучения, local/cnn-v4/state.pt и установленным пакетом запустите `train_ua1995.cmd`. Пилот использует каждый шестой блок по 256 изображений train. Флаг `--full` включает весь train и пишет в отдельную папку full. Проверка пилота на ранее сохранённом тестовом наборе с локальными метаданными AUTO.RIA выполняется из корня проекта командой `python -m benchmarks.ua1995 --manifest local/ua1995/pilot/ocr.json`. Формат выбирается вручную.
 Для полной модели UA-1995 укажите ocr_manifest="local/ua1995/full/ocr-refined.json". Профиль повторно читает сомнительные фрагменты до коррекции перспективы и требует дополнительных вычислений. Базовый профиль доступен в той же папке как ocr.json.
+В исходной версии после 0.1.0a2 профиль local/ua1995/full/ocr-trimmed.json дополнительно проверяет обрезку по вертикали при низкой уверенности. Для существующего ocr-refined.json можно сохранить копию рядом с теми же весами, добавив поле "trim_vertical": true.
+Для голосования по символам в локальной версии используйте local/ua1995/full/ocr-vote.json. Это копия ocr-trimmed.json с дополнительным полем "glyph_vote": true. Для замены символов требуется подтверждение полного текста большинством вариантов вырезки.
+
+### Автовыбор однострочного украинского формата
+
+В локальной версии с OpenCV и тремя подготовленными манифестами запустите `python examples/ua_auto.py crop.jpg` из корня проекта. Эквивалент в CLI
+
+```
+platefox recognize crop.jpg --cropped --detector-manifest local/detection-v2/full/detector.json --ocr-manifest local/cnn-v4/ocr-perspective.json --ua-1995-manifest local/ua1995/full/ocr-vote.json
+```
+
+В Python передайте пути в detector_manifest, ocr_manifest и ua_1995_manifest. Последний параметр включает сравнение двух моделей. Метод recognize_plate принимает уже вырезанный номер. Система сравнивает первые две позиции и использует уверенность всей строки в спорных случаях. Конкурирующее чтение сохраняется в alternatives. При включённой валидации plate_type может содержать ua_1995_candidate или ua_standard_candidate. Выбор формата сам по себе не подтверждает страну. Для заранее известного формата быстрее пользоваться только нужным OCR. Веса для этого примера не входят в PyPI 0.1.0a2.

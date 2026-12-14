@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
-from platevision.detector import iou
+from platefox import PlateRecognizer
+from platefox.detector import iou
 from training.corner_data import ROOT, directory, read_group
 
 

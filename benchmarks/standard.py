@@ -9,8 +9,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
-from platevision.preprocessing import read
+from platefox import PlateRecognizer
+from platefox.preprocessing import read
 from training.generate import number
 from training.train_cyrillic import FONTS
 

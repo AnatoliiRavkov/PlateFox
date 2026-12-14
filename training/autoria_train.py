@@ -12,8 +12,8 @@ import numpy as np
 import onnx
 from PIL import Image
 
-from platevision.model_manager import BUILTIN
-from platevision.standard import sequence_tensor
+from platefox.model_manager import BUILTIN
+from platefox.standard import sequence_tensor
 from training.autoria_sample import PIN, ROOT, URL, blocks, directory
 from training.train_sequence import ABC, export, fit
 

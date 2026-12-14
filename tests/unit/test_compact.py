@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
-from platevision.stacked import compact_views, recover_compact
+from platefox.stacked import compact_views, recover_compact
 
 
 @pytest.mark.parametrize("three", [False, True])
@@ -66,8 +66,8 @@ def test_compact_retry_uses_original_box_after_bad_warp(monkeypatch):
     from time import perf_counter
     from unittest.mock import Mock
 
-    from platevision import PlateRecognizer
-    from platevision.types import Detection
+    from platefox import PlateRecognizer
+    from platefox.types import Detection
 
     frame = Image.new("RGB", (200, 120), "white")
     det = Detection((10, 10, 190, 110), 0.9, [(10, 40), (190, 40), (190, 80), (10, 80)])
@@ -76,7 +76,7 @@ def test_compact_retry_uses_original_box_after_bad_warp(monkeypatch):
         if crops[0].size == (180, 100):
             predictions[0] = ("AB1234CE", [0.95] * 8, [])
 
-    monkeypatch.setattr("platevision.stacked.recover_compact", recover)
+    monkeypatch.setattr("platefox.stacked.recover_compact", recover)
     with PlateRecognizer(
         model="synthetic", ua_stacked=True, return_crop=True
     ) as reader:
@@ -89,8 +89,8 @@ def test_compact_retry_uses_original_box_after_bad_warp(monkeypatch):
 
 
 def test_incompatible_compact_reader():
-    from platevision import PlateRecognizer
-    from platevision.recognizer import BUILTIN
+    from platefox import PlateRecognizer
+    from platefox.recognizer import BUILTIN
 
     with pytest.raises(ValueError, match="compatible UA CNN"):
         PlateRecognizer(model="synthetic", compact_ocr_manifest=BUILTIN / "glyph.json")

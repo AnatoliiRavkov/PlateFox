@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def test_mixed_network_offline():

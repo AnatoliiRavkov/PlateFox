@@ -9,8 +9,8 @@ from PIL import Image
 
 from benchmarks.ua1995 import ROOT, SIZE, START, block, unpack
 from benchmarks.ua_originals import canonical
-from platevision import PlateRecognizer
-from platevision.standard import sequence_tensor
+from platefox import PlateRecognizer
+from platefox.standard import sequence_tensor
 from training.train_ua1995 import selection
 
 
@@ -58,6 +58,8 @@ def main():
             {"refine_rows": True, "early_exit": 0.99},
         ]
         options.append({**options[-1], "retry_original": True})
+        options.append({**options[-1], "trim_vertical": True})
+        options.append({**options[-1], "glyph_vote": True})
         for flags in options:
             net.cfg.update(original)
             for name in ("views", "perspective_retry", "early_exit", "refine_rows"):

@@ -3,8 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from platevision import PlateRecognizer
-from platevision.preprocessing import bgr_tensor
+from platefox import PlateRecognizer
+from platefox.preprocessing import bgr_tensor
 
 
 def test_grayscale_letterbox():

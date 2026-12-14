@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from platevision.detector import tile_starts
-from platevision.preprocessing import recover_frame, restore_crop
-from platevision.stream import stream
+from platefox.detector import tile_starts
+from platefox.preprocessing import recover_frame, restore_crop
+from platefox.stream import stream
 
 
 def test_tiling_avoids_partial_edge():
@@ -36,8 +36,8 @@ def test_live_skip_conversion(monkeypatch):
         assert kwargs["defer_conversion"]
         yield from items
 
-    monkeypatch.setattr("platevision.stream.latest", feed)
-    monkeypatch.setattr("platevision.stream.monotonic", lambda: 1.0)
+    monkeypatch.setattr("platefox.stream.latest", feed)
+    monkeypatch.setattr("platefox.stream.monotonic", lambda: 1.0)
     reader = Mock(stop=Event())
     reader.recognize.return_value = []
     assert list(stream(reader, "rtsp://example.invalid", fps=5)) == []

@@ -1,9 +1,9 @@
-"""Recognize a photo offline with local PlateVision weights and an optional backup."""
+"""Recognize a photo offline with local PlateFox weights and an optional backup."""
 
 import argparse
 from pathlib import Path
 
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def main():

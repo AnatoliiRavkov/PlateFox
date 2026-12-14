@@ -15,8 +15,8 @@ from onnxruntime.quantization import (
 )
 
 from benchmarks.road_cpu import PHOTOS, samples
-from platevision.model_manager import ModelManager, digest
-from platevision.preprocessing import bgr_tensor, read_bgr
+from platefox.model_manager import ModelManager, digest
+from platefox.preprocessing import bgr_tensor, read_bgr
 
 
 class Calibration(CalibrationDataReader):

@@ -3,8 +3,8 @@ from unittest.mock import Mock
 
 from PIL import Image
 
-from platevision import PlateRecognizer
-from platevision.types import Detection
+from platefox import PlateRecognizer
+from platefox.types import Detection
 
 
 def test_retry_batches_only_weak_crops():

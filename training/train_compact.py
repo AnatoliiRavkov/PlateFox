@@ -10,7 +10,7 @@ import torch
 from PIL import Image
 from torch import nn
 
-from platevision.stacked import compact_views
+from platefox.stacked import compact_views
 from training.compact_data import ROOT, select
 from training.compact_light import adverse_crop
 from training.corner_data import PIN, URL

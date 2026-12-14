@@ -11,8 +11,8 @@ import numpy as np
 import onnxruntime as ort
 
 from benchmarks.road_cpu import EXPECTED, PHOTOS, REV, samples
-from platevision import PlateRecognizer
-from platevision.model_manager import ModelManager, digest, profile_configs
+from platefox import PlateRecognizer
+from platefox.model_manager import ModelManager, digest, profile_configs
 
 BASE = f"https://raw.githubusercontent.com/ria-com/nomeroff-net/{REV}/data/examples/"
 

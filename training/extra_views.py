@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from platevision.standard import sequence_tensor
+from platefox.standard import sequence_tensor
 from training.autoria_sample import ROOT, blocks, directory
 
 

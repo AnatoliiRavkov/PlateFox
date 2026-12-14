@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def test_real_corner_model():

@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from platevision.preprocessing import read
-from platevision.standard import rectify
+from platefox.preprocessing import read
+from platefox.standard import rectify
 
 
 @pytest.mark.parametrize("channels", [3, 4])

@@ -32,7 +32,8 @@ class PlateRecognizer:
                  zoom_threshold: float=.1, compact_retry: bool=False,
                  fallback: "PlateRecognizer | None"=None, fallback_threshold: float=.95,
                  field_ocr_manifest: str | Path | None=None,
-                 field_candidates: int | None=None, three_row_retry: bool=False):
+                 field_candidates: int | None=None, three_row_retry: bool=False,
+                 ua_1995_manifest: str | Path | None=None):
         if three_row_retry and field_ocr_manifest is None:
             raise ValueError("three_row_retry requires field_ocr_manifest")
         self.three_row_retry = three_row_retry
@@ -82,7 +83,8 @@ class PlateRecognizer:
         self.fast = (preprocessing == "opencv" and cfg["decoder"] == "end2end"
                      and cfg["layout"] == "NCHW" and cfg["color"] in ("RGB", "BGR", "GRAY"))
         secondary = Network(secondary_ocr,manager,device,intra_op_num_threads,inter_op_num_threads) if secondary_ocr else None
-        self.ocr = PlateOCR(ocr,secondary)
+        legacy = Network(Path(ua_1995_manifest),manager,device,intra_op_num_threads,inter_op_num_threads) if ua_1995_manifest else None
+        self.ocr = PlateOCR(ocr,secondary,legacy)
         self.compact_net = None
         if compact_ocr_manifest is not None:
             compact = Network(Path(compact_ocr_manifest), manager, device,
@@ -125,6 +127,8 @@ class PlateRecognizer:
             self.field_net.session = None
         if self.compact_net is not None:
             self.compact_net.session = None
+        if self.ocr.legacy is not None:
+            self.ocr.legacy.net.session = None
         if self.ocr.secondary is not None:
             self.ocr.secondary.session = None
         if self.letters:
@@ -439,6 +443,11 @@ class PlateRecognizer:
             if not raw or conf<self.threshold or (restore and conf<.9):
                 continue
             text,country,kind = self.validator.validate(raw,scores,alts) if self.validator else (raw,None,None)
+            if self.ocr.legacy is not None and self.validator and self.validator.country in (None,"UA"):
+                if len(raw)==7 and raw[:5].isdigit() and raw[5:].isalpha():
+                    kind="ua_1995_candidate"
+                elif len(raw)==8 and raw[:2].isalpha() and raw[2:6].isdigit() and raw[6:].isalpha():
+                    kind=kind or "ua_standard_candidate"
             output[i].append(PlateResult(text,raw,d.confidence*conf,d.confidence,conf,
                 country,None,kind,d.bbox,d.corners,scores,alts,text!=raw,
                 (perf_counter()-start)*1000,crop=np.asarray(crop)[:,:,::-1].copy() if self.return_crop else None))

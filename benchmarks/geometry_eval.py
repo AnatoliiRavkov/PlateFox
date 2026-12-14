@@ -8,10 +8,10 @@ import cv2
 import numpy as np
 
 from benchmarks.road_cpu import REV
-from platevision import PlateRecognizer
-from platevision.detector import iou
-from platevision.geometry import order
-from platevision.model_manager import ModelManager, digest
+from platefox import PlateRecognizer
+from platefox.detector import iou
+from platefox.geometry import order
+from platefox.model_manager import ModelManager, digest
 
 
 def fixture(download):

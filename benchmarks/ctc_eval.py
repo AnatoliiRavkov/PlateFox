@@ -6,10 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from platevision.cnn import ensemble, perspective
-from platevision.model_manager import ModelManager
-from platevision.ocr import decode
-from platevision.runtime import Network
+from platefox.cnn import ensemble, perspective
+from platefox.model_manager import ModelManager
+from platefox.ocr import decode
+from platefox.runtime import Network
 
 
 def main():

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def test_detector_512_batch():

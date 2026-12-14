@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "platevision"
-version = "0.1.0a2"
+name = "platefox"
+version = "0.1.0a3"
 description = "Experimental offline plate detection and OCR with ONNX Runtime"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,13 +19,14 @@ training = ["onnx>=1.16","opencv-python-headless>=4.8"]
 dev = ["pytest","pytest-cov","ruff","mypy","build","psutil","av>=14","opencv-python-headless>=4.8"]
 
 [project.scripts]
-platevision = "platevision.cli:main"
+platefox = "platefox.cli:main"
+platevision = "platefox.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-platevision = ["models/*.json","models/*.onnx","countries/*.json","py.typed"]
+platefox = ["models/*.json","models/*.onnx","countries/*.json","py.typed"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src","."]
@@ -35,4 +36,4 @@ testpaths = ["tests"]
 ignore_missing_imports = true
 
 [project.urls]
-Repository = "https://github.com/AnatoliiRavkov/PlateVision"
+Repository = "https://github.com/AnatoliiRavkov/PlateFox"

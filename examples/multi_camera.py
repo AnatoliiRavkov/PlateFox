@@ -1,6 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def consume(source):

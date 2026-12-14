@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.ua_originals import canonical, dataset, records
-from platevision.geometry import PlateRectifier
-from platevision.recognizer import read_bgr
-from platevision.types import Detection
+from platefox.geometry import PlateRectifier
+from platefox.recognizer import read_bgr
+from platefox.types import Detection
 from training.corner_data import directory, read_group
 
 ROOT = Path("local/compact")

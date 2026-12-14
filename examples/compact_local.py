@@ -1,9 +1,9 @@
-"""Offline compact UA profile. Only locally trained PlateVision models."""
+"""Offline compact UA profile. Only locally trained PlateFox models."""
 
 import argparse
 from pathlib import Path
 
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 
 def local_reader(fast: bool = False, three_row_retry: bool = False) -> PlateRecognizer:

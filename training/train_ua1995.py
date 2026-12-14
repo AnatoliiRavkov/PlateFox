@@ -39,7 +39,7 @@ def prepare(full):
 
     from PIL import Image
 
-    from platevision.standard import sequence_tensor
+    from platefox.standard import sequence_tensor
     from training.train_sequence import ABC
 
     blocked = set()
@@ -201,6 +201,16 @@ def export(model, folder, example, train_count, val_count, best, epochs, full):
         cfg = json.loads((folder / "ocr.json").read_text(encoding="utf8"))
         cfg.update(refine_rows=True, early_exit=0.99, retry_original=True)
         (folder / "ocr-refined.json").write_text(
+            json.dumps(cfg, indent=2), encoding="utf8"
+        )
+
+        cfg["trim_vertical"] = True
+        (folder / "ocr-trimmed.json").write_text(
+            json.dumps(cfg, indent=2), encoding="utf8"
+        )
+
+        cfg["glyph_vote"] = True
+        (folder / "ocr-vote.json").write_text(
             json.dumps(cfg, indent=2), encoding="utf8"
         )
 

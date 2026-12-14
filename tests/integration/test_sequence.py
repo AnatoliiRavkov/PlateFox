@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from platevision import PlateRecognizer
-from platevision.cli import main
+from platefox import PlateRecognizer
+from platefox.cli import main
 from training.generate import render
 
 

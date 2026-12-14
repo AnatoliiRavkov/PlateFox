@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
-from platevision.preprocessing import read_bgr
+from platefox import PlateRecognizer
+from platefox.preprocessing import read_bgr
 
 
 def main():

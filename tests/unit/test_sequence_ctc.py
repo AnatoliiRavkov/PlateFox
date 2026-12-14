@@ -2,7 +2,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from platevision.ocr import PlateOCR
+from platefox.ocr import PlateOCR
 
 
 def test_sequence_ctc_preserves_repeats_and_empty_positions(monkeypatch):
@@ -21,7 +21,7 @@ def test_sequence_ctc_preserves_repeats_and_empty_positions(monkeypatch):
                 tokens = [0, 0, 2, 0, 1, 2] if i < 5 else [1, 2, 1, 2, 0, 2]
                 yield [np.eye(3, dtype=np.float32)[tokens]]
 
-    monkeypatch.setattr("platevision.standard.sequence_tensor", lambda x: x)
+    monkeypatch.setattr("platefox.standard.sequence_tensor", lambda x: x)
     row = np.zeros((1, 24, 128), np.float32)
     result = PlateOCR(Network()).recognize_batch([row, None, row])
     assert [item[0] for item in result] == ["AA1", "", "11A"]
@@ -31,7 +31,7 @@ def test_sequence_ctc_preserves_repeats_and_empty_positions(monkeypatch):
 def test_blank_weight_normalizes_scores_without_mutation():
     import pytest
 
-    from platevision.ocr import weighted_ctc
+    from platefox.ocr import weighted_ctc
 
     probs = np.array([[0.4, 0.6], [0.01, 0.99], [0.9, 0.1]])
     original = probs.copy()

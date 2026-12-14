@@ -4,8 +4,8 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from platevision import PlateRecognizer
-from platevision.types import PlateResult
+from platefox import PlateRecognizer
+from platefox.types import PlateResult
 
 
 def plate(x, confidence):

@@ -1,0 +1,287 @@
+from collections import defaultdict
+
+import numpy as np
+from PIL import Image
+
+from .geometry import letterbox
+from .preprocessing import glyphs
+from .runtime import tensor
+
+
+def beam_search(probs, alphabet, blank, width=5):
+    """CTC prefix beam search with separate blank/nonblank masses."""
+    beams = {"": (1.0, 0.0)}
+    for row in probs:
+        new = defaultdict(lambda: [0.0, 0.0])
+        for prefix, (b, n) in beams.items():
+            for i, p in enumerate(row):
+                c = alphabet[i]
+                if i == blank:
+                    new[prefix][0] += (b + n) * p
+                elif prefix.endswith(c):
+                    new[prefix][1] += n * p
+                    new[prefix + c][1] += b * p
+                else:
+                    new[prefix + c][1] += (b + n) * p
+        beams = dict(sorted(new.items(), key=lambda t: -sum(t[1]))[:width])
+    return [key for key in beams if sum(beams[key]) > 0]
+
+
+def weighted_ctc(probs, alphabet, blank, weight=1.0, beam=0):
+    """Adjust blank mass before decoding without imposing a length or format."""
+    if not np.isfinite(weight) or weight <= 0:
+        raise ValueError("Expected a positive finite CTC blank weight")
+    if weight != 1.0:
+        probs = np.array(probs, dtype=np.float64, copy=True)
+        probs[:, blank] *= weight
+        probs /= probs.sum(axis=1, keepdims=True)
+    return decode(probs, alphabet, blank, True, beam)
+
+
+def decode(probs, alphabet, blank=None, ctc=False, beam=0):
+    """Return text, per-character probabilities and alternative sequences."""
+    text, scores, alternatives = "", [], []
+    previous = None
+    for row in probs:
+        i = int(row.argmax())
+        if i != blank and not (ctc and i == previous):
+            text += alphabet[i]
+            scores.append(float(row[i]))
+        previous = i
+    if ctc and beam:
+        ranked = beam_search(probs, alphabet, blank, beam)
+        if ranked and ranked[0] != text:
+            text = ranked[0]
+            scores = alignment(probs, alphabet, blank, text)
+        alternatives = ranked[1:]
+    elif text and not ctc:
+        positions = [row for row in probs if row.argmax() != blank]
+        for k in np.argsort(scores)[:3]:
+            row = positions[k]
+            j = row.argsort()[-2]
+            if j != blank and row[j] > 0.02:
+                alternatives.append(text[:k] + alphabet[j] + text[k + 1 :])
+    return text, scores, alternatives
+
+
+def alignment(probs, alphabet, blank, text):
+    """Trace the best CTC alignment for a beam-selected prefix."""
+    states = [blank]
+    for char in text:
+        states.extend([alphabet.index(char), blank])
+    cost = np.full(len(states), -np.inf)
+    cost[0] = 0.0
+    path = []
+    for row in probs:
+        back = []
+        for j, label in enumerate(states):
+            skip = j > 1 and label != blank and label != states[j - 2]
+            back.append(
+                max(range(max(0, j - 1 - int(skip)), j + 1), key=cost.__getitem__)
+            )
+        cost = cost[back] + np.log(np.maximum(row[states], 1e-300))
+        path.append(back)
+    j = max(range(max(len(states) - 2, 0), len(states)), key=cost.__getitem__)
+    scores = [0.0] * len(text)
+    for back, row in zip(reversed(path), reversed(probs)):
+        if j % 2:
+            scores[j // 2] = max(scores[j // 2], float(row[states[j]]))
+        j = back[j]
+    return scores
+
+
+class PlateOCR:
+    """Batched segmented or sequence plate OCR."""
+
+    def __init__(self, network, secondary=None, legacy=None):
+        self.net = network
+        self.secondary = secondary
+        self.legacy = None
+        if legacy is not None:
+            if (
+                network.cfg.get("decoder") != "ua_cnn"
+                or legacy.cfg.get("decoder") != "ua_cnn"
+                or network.cfg.get("slots") != "LLDDDDLL"
+                or legacy.cfg.get("slots") != "DDDDDLL"
+                or network.cfg.get("size") != legacy.cfg.get("size")
+                or network.cfg.get("alphabet") != legacy.cfg.get("alphabet")
+            ):
+                raise ValueError("UA auto format requires LLDDDDLL and DDDDDLL CNNs")
+            self.legacy = PlateOCR(legacy)
+        if secondary is not None and (
+            network.cfg["decoder"] != "ua_cnn"
+            or any(
+                network.cfg.get(k) != secondary.cfg.get(k)
+                for k in ("decoder", "alphabet", "size", "slots", "preprocessing")
+            )
+        ):
+            raise ValueError("Voting requires compatible UA CNN manifests")
+
+    def recognize_batch(self, crops):
+        """Run one batched pass over crops or segmented glyphs."""
+        cfg = self.net.cfg
+        alphabet = cfg["alphabet"]
+        if cfg["decoder"] == "ctc" and cfg.get("preprocessing") == "sequence_tensor":
+            from .standard import sequence_tensor
+
+            rows = [sequence_tensor(crop) for crop in crops]
+            valid = [row for row in rows if row is not None]
+            from .cnn import ensemble, perspective
+
+            if cfg.get("perspective_retry"):
+                outputs = perspective(self.net, valid)
+            elif cfg.get("views") == 5:
+                outputs = ensemble(self.net, valid)
+            else:
+                outputs = iter(self.net.run(valid)) if valid else iter(())
+            return [
+                weighted_ctc(
+                    next(outputs)[0],
+                    alphabet,
+                    alphabet.index(cfg["pad"]),
+                    cfg.get("blank_weight", 1.0),
+                    cfg.get("beam", 0),
+                )
+                if row is not None
+                else ("", [], [])
+                for row in rows
+            ]
+        if cfg["decoder"] == "ua_cnn":
+            from .standard import sequence_tensor
+
+            rows = [sequence_tensor(crop) for crop in crops]
+            if self.legacy is None:
+                return self._read_rows(crops, rows)
+            from .cnn import ensemble
+
+            valid = [row for row in rows if row is not None]
+            decisions = iter(
+                ua_prefix_margin(m[0], l[0])
+                for m, l in zip(
+                    ensemble(self.net, valid),
+                    ensemble(self.legacy.net, valid),
+                    strict=True,
+                )
+            )
+            margins = [next(decisions) if row is not None else 0 for row in rows]
+            modern = self._read_rows(crops, rows)
+            older = self.legacy._read_rows(crops, rows)
+            return [
+                choose_ua_format(m, l, gap)
+                for m, l, gap in zip(modern, older, margins, strict=True)
+            ]
+        if cfg["decoder"] == "ua_sequence":
+            from .standard import predict_sequence
+
+            return predict_sequence(crops, self.net)
+        if cfg["decoder"] == "ua_standard":
+            from .standard import predict_standard
+
+            return predict_standard(crops, self.net)
+        if cfg["decoder"] == "glyph":
+            parts = [glyphs(im) for im in crops]
+            flat = [tile for group in parts for tile in group]
+            outs = iter(self.net.run(flat)) if flat else iter(())
+            return [decode([next(outs)[0] for _ in group], alphabet) for group in parts]
+        batch = []
+        for im in crops:
+            im = (
+                letterbox(im, cfg["size"])[0]
+                if cfg.get("keep")
+                else im.resize(cfg["size"], Image.Resampling.BILINEAR)
+            )
+            batch.append(tensor(im, cfg))
+        result = []
+        for output in self.net.run(batch):
+            p = output[0].reshape(-1, len(alphabet)).astype(float)
+            if cfg["format"] == "logits":
+                p = np.exp(p - p.max(1, keepdims=True))
+                p /= p.sum(1, keepdims=True)
+            blank = alphabet.index(cfg["pad"]) if "pad" in cfg else None
+            result.append(
+                decode(p, alphabet, blank, cfg["decoder"] == "ctc", cfg.get("beam", 0))
+            )
+        return result
+
+    def _read_rows(self, crops, rows):
+        cfg = self.net.cfg
+        alphabet = cfg["alphabet"]
+        valid = [row for row in rows if row is not None]
+        if self.secondary is not None:
+            from .cnn import vote
+
+            paired = vote(self.net, self.secondary, valid)
+            predictions = []
+            for row in rows:
+                if row is None:
+                    predictions.append(("", [], []))
+                    continue
+                chosen, other = next(paired)
+                text, scores, alts = decode(chosen, alphabet)
+                if other is not None:
+                    candidate = "".join(alphabet[j] for j in other.argmax(1))
+                    if candidate != text and candidate not in alts:
+                        alts.insert(0, candidate)
+                predictions.append((text, scores, alts))
+            return predictions
+        if cfg.get("refine_rows") and "early_exit" in cfg:
+            from .cnn import adaptive_rows
+
+            outputs = adaptive_rows(self.net, valid, cfg["early_exit"])
+        elif cfg.get("refine_rows"):
+            from .cnn import refine_rows
+
+            outputs = refine_rows(self.net, valid)
+        elif cfg.get("perspective_retry"):
+            from .cnn import perspective
+
+            outputs = perspective(self.net, valid)
+        elif cfg.get("views") == 5:
+            from .cnn import ensemble
+
+            outputs = ensemble(self.net, valid)
+        else:
+            outputs = iter(self.net.run(valid)) if valid else iter(())
+        if cfg.get("retry_original"):
+            from .cnn import retry_original
+
+            originals = [
+                crop for crop, row in zip(crops, rows, strict=True) if row is not None
+            ]
+            outputs = retry_original(
+                self.net,
+                originals,
+                outputs,
+                trim_vertical=cfg.get("trim_vertical", False),
+                glyph_vote=cfg.get("glyph_vote", False),
+            )
+        return [
+            decode(next(outputs)[0], alphabet) if row is not None else ("", [], [])
+            for row in rows
+        ]
+
+
+def ua_prefix_margin(modern, legacy):
+    """Compare top-two log odds where modern plates have letters and legacy plates digits."""
+
+    def gap(p):
+        top = np.sort(np.log(np.maximum(p[:2], 1e-30)), axis=1)
+        return float((top[:, -1] - top[:, -2]).mean())
+
+    return gap(modern) - gap(legacy)
+
+
+def choose_ua_format(modern, legacy, margin):
+    """Trust clear prefix evidence, using whole-row scores for ambiguous prefixes."""
+
+    def score(item):
+        return float(np.log(np.maximum(item[1], 1e-12)).mean()) if item[1] else -np.inf
+
+    prefer_legacy = margin < -2 or (margin <= 1 and score(legacy) > score(modern))
+    if not modern[0] or not legacy[0]:
+        return modern if modern[0] else legacy
+    winner, other = (legacy, modern) if prefer_legacy else (modern, legacy)
+    text, scores, alts = winner
+    if other[0] != text:
+        alts = [other[0], *[a for a in alts if a != other[0]]]
+    return text, scores, alts

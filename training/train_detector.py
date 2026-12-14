@@ -13,8 +13,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from platevision.detector import iou, nms
-from platevision.types import Detection
+from platefox.detector import iou, nms
+from platefox.types import Detection
 from training.detector_data import CACHE, SIZE, prepare
 from training.fit_corners import CREDIT
 

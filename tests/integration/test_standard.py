@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 from training.generate import render
 
 
@@ -24,7 +24,7 @@ def test_ua_standard_offline_batch():
 
 
 def test_ua_standard_skips_global_weights(tmp_path, monkeypatch):
-    from platevision.model_manager import ModelManager
+    from platefox.model_manager import ModelManager
 
     manager = ModelManager(tmp_path)
     calls = []

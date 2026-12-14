@@ -5,7 +5,7 @@ from time import perf_counter
 import numpy as np
 
 from benchmarks.ua_originals import PlateRecognizer, canonical, iou, samples
-from platevision.recognizer import read_bgr
+from platefox.recognizer import read_bgr
 
 
 def main():

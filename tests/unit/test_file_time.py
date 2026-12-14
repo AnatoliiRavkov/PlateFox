@@ -4,8 +4,8 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from platevision.stream import frames, stream
-from platevision.types import PlateResult
+from platefox.stream import frames, stream
+from platefox.types import PlateResult
 
 
 def test_file_sampling_and_reuse(tmp_path):

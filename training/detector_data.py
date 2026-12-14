@@ -8,7 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from platevision.geometry import order
+from platefox.geometry import order
 from training.corner_data import ROOT, directory, read_group
 
 CACHE = Path("local/detection")

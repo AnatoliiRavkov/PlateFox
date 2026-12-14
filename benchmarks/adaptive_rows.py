@@ -7,9 +7,9 @@ from time import perf_counter
 import numpy as np
 
 from benchmarks.ctc_decode import read
-from platevision.cnn import adaptive_rows, refine_rows
-from platevision.model_manager import ModelManager
-from platevision.runtime import Network
+from platefox.cnn import adaptive_rows, refine_rows
+from platefox.model_manager import ModelManager
+from platefox.runtime import Network
 
 
 def main():

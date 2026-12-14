@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 from training.train_cyrillic import FONTS
 
 

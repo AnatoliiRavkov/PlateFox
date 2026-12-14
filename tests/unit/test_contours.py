@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from platevision.contours import estimate
-from platevision.geometry import PlateRectifier
-from platevision.preprocessing import read
-from platevision.types import Detection
+from platefox.contours import estimate
+from platefox.geometry import PlateRectifier
+from platefox.preprocessing import read
+from platefox.types import Detection
 
 
 def test_observed_corners_and_local_warp():

@@ -1,4 +1,6 @@
-# PlateVision 0.1.0a2
+# PlateFox 0.1.0a3
+
+PlateVision тепер має назву PlateFox. Установлюйте попередню версію з вихідного коду в чистому середовищі. Старі імпорти та команда platevision працюють. Установлюйте лише один із двох пакетів у середовище.
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 
@@ -11,8 +13,8 @@
 ~~~text
 python -m pip install .
 python -m pip install ".[video,opencv]"
-platevision doctor
-platevision models verify
+platefox doctor
+platefox models verify
 ~~~
 
 Обов’язкові NumPy, Pillow та ONNX Runtime. GPU і фреймворки навчання не потрібні. Доступність бінарних пакунків і обмеження ОС описано в [docs/platforms.md](docs/platforms.md).
@@ -21,14 +23,14 @@ platevision models verify
 
 ~~~text
 python -m training.generate local/demo --count 4 --plates 2
-platevision recognize local/demo/20000.jpg --country UA --output local/results.json --annotate local/marked.jpg --crops local/crops
-platevision recognize local/demo --output local/results.csv
-platevision recognize local/demo --output local/results.jsonl
-platevision benchmark --image local/demo/20000.jpg --device cpu
+platefox recognize local/demo/20000.jpg --country UA --output local/results.json --annotate local/marked.jpg --crops local/crops
+platefox recognize local/demo --output local/results.csv
+platefox recognize local/demo --output local/results.jsonl
+platefox benchmark --image local/demo/20000.jpg --device cpu
 ~~~
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(device="cpu", country="auto", offline=True,
                      detection_threshold=0.4, recognition_threshold=0.7,
@@ -48,13 +50,13 @@ with PlateRecognizer(device="cpu", country="auto", offline=True,
 ## Відео й камери
 
 ~~~text
-platevision video input.mp4 --output result.mp4
-platevision stream 0 --fps 5
+platefox video input.mp4 --output result.mp4
+platefox stream 0 --fps 5
 ~~~
 
 ~~~python
 import os
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(intra_op_num_threads=1) as r:
     for event in r.stream(os.environ["CAMERA_URL"], fps=5, timeout=5,
@@ -71,10 +73,10 @@ with PlateRecognizer(intra_op_num_threads=1) as r:
 
 ~~~text
 python -m pip install ".[opencv]"
-platevision models download balanced
-platevision models verify balanced
-platevision doctor --model balanced
-platevision recognize car.jpg --model balanced --preprocessing opencv --threads 2
+platefox models download balanced
+platefox models verify balanced
+platefox doctor --model balanced
+platefox recognize car.jpg --model balanced --preprocessing opencv --threads 2
 ~~~
 
 Якщо файлів немає, перевірте кеш і повторіть дозволене завантаження. За порожнього результату перевірте detect, потім OCR на фрагменті, освітлення, нахил і різкість. device приймає auto, cpu, cuda, directml, coreml і openvino. Якщо провайдер недоступний, бібліотека попереджає й вибирає CPU. Встановлюйте лише один варіант ORT. [GPU / JSON](docs/models.md) · [Ліцензії](MODEL_SOURCES.md)
@@ -88,7 +90,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 python -m training.train
 python -m training.train_corners
-python -m training.quantize src/platevision/models/glyph.onnx local/optimized.onnx
+python -m training.quantize src/platefox/models/glyph.onnx local/optimized.onnx
 python -m benchmarks.evaluate local/demo/labels.jsonl
 python -m build
 ~~~

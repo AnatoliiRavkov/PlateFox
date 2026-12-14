@@ -6,8 +6,8 @@ from time import perf_counter
 
 import numpy as np
 
-from platevision import PlateRecognizer
-from platevision.detector import iou
+from platefox import PlateRecognizer
+from platefox.detector import iou
 
 
 def distance(a,b):

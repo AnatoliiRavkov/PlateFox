@@ -1,4 +1,4 @@
-name: PlateVision release
+name: PlateFox release
 on:
   workflow_dispatch:
     inputs:
@@ -21,7 +21,7 @@ jobs:
       - run: python -m pytest -q
       - run: python -m build
       - run: python -m twine check --strict dist/*
-      - run: python -m pip install --force-reinstall --no-deps dist/*.whl && platevision doctor
+      - run: python -m pip install --force-reinstall --no-deps dist/*.whl && platefox doctor
       - uses: actions/upload-artifact@v4
         with:
           name: distributions

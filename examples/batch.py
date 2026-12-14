@@ -1,5 +1,5 @@
 import sys
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer() as r:
     for results in r.recognize_batch(sys.argv[1:]):

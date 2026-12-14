@@ -5,9 +5,9 @@ from time import perf_counter
 
 import numpy as np
 
-from platevision.cnn import perspective, vote
-from platevision.model_manager import ModelManager
-from platevision.runtime import Network
+from platefox.cnn import perspective, vote
+from platefox.model_manager import ModelManager
+from platefox.runtime import Network
 
 
 def main():

@@ -4,7 +4,7 @@ import argparse
 from statistics import median
 from time import perf_counter
 
-from platevision.stream import frames
+from platefox.stream import frames
 
 
 def measure(path, defer):

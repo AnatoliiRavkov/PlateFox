@@ -1,6 +1,6 @@
 import numpy as np
 
-from platevision.cnn import ensemble
+from platefox.cnn import ensemble
 
 
 def test_cnn_alignment_groups():
@@ -24,7 +24,7 @@ def test_retry_only_uncertain_rows():
     import pytest
 
     pytest.importorskip("cv2")
-    from platevision.cnn import perspective
+    from platefox.cnn import perspective
 
     calls = []
 

@@ -8,9 +8,9 @@ from unittest.mock import patch
 import numpy as np
 import onnxruntime as ort
 
-from platevision import PlateRecognizer
-from platevision.model_manager import ModelManager
-from platevision.preprocessing import read_bgr
+from platefox import PlateRecognizer
+from platefox.model_manager import ModelManager
+from platefox.preprocessing import read_bgr
 
 REV = "0a9626d60d1c8c284a004d81a94a1855266e1f01"
 PHOTOS = (

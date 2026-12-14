@@ -3,11 +3,11 @@ import re
 import numpy as np
 import pytest
 
-from platevision.geometry import PlateRectifier, letterbox
-from platevision.model_manager import ModelManager, profile_configs
-from platevision.preprocessing import bgr_tensor, read, read_bgr
-from platevision.runtime import tensor
-from platevision.types import Detection
+from platefox.geometry import PlateRectifier, letterbox
+from platefox.model_manager import ModelManager, profile_configs
+from platefox.preprocessing import bgr_tensor, read, read_bgr
+from platefox.runtime import tensor
+from platefox.types import Detection
 
 
 @pytest.mark.parametrize("model,size", [("nano",384),("balanced",512),("accurate",640)])

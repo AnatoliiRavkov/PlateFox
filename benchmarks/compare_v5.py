@@ -8,8 +8,8 @@ import numpy as np
 
 from benchmarks.ua_originals import canonical, iou, samples
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
-from platevision.cnn import perspective
+from platefox import PlateRecognizer
+from platefox.cnn import perspective
 
 
 def report(name, scores):

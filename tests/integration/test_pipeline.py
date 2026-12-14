@@ -4,9 +4,9 @@ import json
 import numpy as np
 import pytest
 
-from platevision import PlateRecognizer
-from platevision.cli import main
-from platevision.model_manager import BUILTIN
+from platefox import PlateRecognizer
+from platefox.cli import main
+from platefox.model_manager import BUILTIN
 from training.generate import scene
 
 

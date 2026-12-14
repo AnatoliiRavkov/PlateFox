@@ -171,7 +171,7 @@ def _prefer_field(old, candidate):
 
 
 def recover_fields(reader, frame, output, start):
-    """Retry a missing or ambiguous plate using only local PlateVision weights."""
+    """Retry a missing or ambiguous plate using only local PlateFox weights."""
     from time import perf_counter
 
     from .detector import iou

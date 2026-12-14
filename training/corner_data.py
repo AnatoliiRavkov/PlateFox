@@ -69,7 +69,7 @@ def prepare(pilot=False):
     import cv2
     import numpy as np
 
-    from platevision.geometry import order
+    from platefox.geometry import order
 
     cv2.setNumThreads(1)
     files = {}

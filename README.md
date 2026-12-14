@@ -1,11 +1,13 @@
-# PlateVision 0.1.0a2
+# PlateFox 0.1.0a3
+
+PlateVision is now PlateFox. Install this preview from source in a fresh environment. The old Python imports and CLI still work. Avoid installing both distributions in one environment.
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 
 Experimental offline ANPR. The default synthetic profile is trained on rendered plates with a simple background. Road images and special plate classes are unverified. Do not use for unattended decisions.
 
-## Alpha 2
-Install the published package with `python -m pip install "platevision[opencv]==0.1.0a2"`.
+## Local preview
+Use the installation instructions below to build from source.
 Local AUTO.RIA checkpoints, including the UA-1995 pilot and full models, are not distributed. Examples with local paths require separately trained weights. Reported results for those models do not describe the default bundled reader.
 
 ## Installation
@@ -15,8 +17,8 @@ Use a fresh 64-bit Python environment, preferably 3.12. Install from the reposit
 ~~~text
 python -m pip install .
 python -m pip install ".[video,opencv]"
-platevision doctor
-platevision models verify
+platefox doctor
+platefox models verify
 ~~~
 
 Required packages are NumPy, Pillow and ONNX Runtime. No GPU or training framework needed. Check binary availability and minimum OS versions in [docs/platforms.md](docs/platforms.md).
@@ -25,14 +27,14 @@ Required packages are NumPy, Pillow and ONNX Runtime. No GPU or training framewo
 
 ~~~text
 python -m training.generate local/demo --count 4 --plates 2
-platevision recognize local/demo/20000.jpg --country UA --output local/results.json --annotate local/marked.jpg --crops local/crops
-platevision recognize local/demo --output local/results.csv
-platevision recognize local/demo --output local/results.jsonl
-platevision benchmark --image local/demo/20000.jpg --device cpu
+platefox recognize local/demo/20000.jpg --country UA --output local/results.json --annotate local/marked.jpg --crops local/crops
+platefox recognize local/demo --output local/results.csv
+platefox recognize local/demo --output local/results.jsonl
+platefox benchmark --image local/demo/20000.jpg --device cpu
 ~~~
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(device="cpu", country="auto", offline=True,
                      detection_threshold=0.4, recognition_threshold=0.7,
@@ -52,13 +54,13 @@ Accepts paths, encoded bytes and uint8 BGR arrays. Boxes are half-open xyxy. Con
 ## Video and live cameras
 
 ~~~text
-platevision video input.mp4 --output result.mp4
-platevision stream 0 --fps 5
+platefox video input.mp4 --output result.mp4
+platefox stream 0 --fps 5
 ~~~
 
 ~~~python
 import os
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(intra_op_num_threads=1) as r:
     for event in r.stream(os.environ["CAMERA_URL"], fps=5, timeout=5,
@@ -75,10 +77,10 @@ The optional nano, balanced and accurate profiles check pinned SHA256 hashes. Al
 
 ~~~text
 python -m pip install ".[opencv]"
-platevision models download balanced
-platevision models verify balanced
-platevision doctor --model balanced
-platevision recognize car.jpg --model balanced --preprocessing opencv --threads 2
+platefox models download balanced
+platefox models verify balanced
+platefox doctor --model balanced
+platefox recognize car.jpg --model balanced --preprocessing opencv --threads 2
 ~~~
 
 For missing files verify the cache and repeat the authorized download. For empty results inspect detect first. Test crops separately and check blur, skew and lighting. device accepts auto, cpu, cuda, directml, coreml and openvino. Unavailable providers warn and fall back to CPU. Install only one ORT distribution. [GPU / JSON](docs/models.md) · [Licenses](MODEL_SOURCES.md)
@@ -92,7 +94,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 python -m training.train
 python -m training.train_corners
-python -m training.quantize src/platevision/models/glyph.onnx local/optimized.onnx
+python -m training.quantize src/platefox/models/glyph.onnx local/optimized.onnx
 python -m benchmarks.evaluate local/demo/labels.jsonl
 python -m build
 ~~~
@@ -103,7 +105,7 @@ python -m build
 ### Experimental compact two-row plates
 
 With cached road models, use
-`platevision recognize car.jpg --model balanced --model-dir local/road --ua-stacked`
+`platefox recognize car.jpg --model balanced --model-dir local/road --ua-stacked`
 or `PlateRecognizer(model="balanced", model_dir="local/road", offline=True, ua_stacked=True)`.
 This opt-in retry targets four or five digits above a centered letter pair.
 It tests an expanded crop where possible and joins row halves horizontally.
@@ -118,7 +120,7 @@ The global OCR cannot emit all Cyrillic letters. See BENCHMARK.md for limitation
 Install the OpenCV extra and use cached road models.
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 with PlateRecognizer(model="balanced", model_dir="local/road", offline=True,
                      preprocessing="opencv", ua_stacked=True, ua_cyrillic=True) as reader:
     plates = reader.recognize("car.jpg")
@@ -136,10 +138,10 @@ general Cyrillic OCR. The bundled weights add 643,476 bytes.
 ### Single-line Ukrainian words
 
 For a cropped, upright plate known to contain only Ukrainian uppercase letters,
-install the OpenCV extra and run `platevision recognize crop.png --ua-word`.
+install the OpenCV extra and run `platefox recognize crop.png --ua-word`.
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(offline=True) as reader:
     result = reader.recognize_ua_word("crop.png")
@@ -156,10 +158,10 @@ Use recognize() for full vehicle photos.
 ### Mixed Ukrainian text and digits (experimental)
 
 For a cropped single row with 2?8 separated dark glyphs on a light plate,
-run `platevision recognize crop.png --ua-mixed` with the OpenCV extra.
+run `platefox recognize crop.png --ua-mixed` with the OpenCV extra.
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(offline=True) as reader:
     result = reader.recognize_ua_word("crop.png", digits=True)
@@ -177,7 +179,7 @@ photo accuracy has been established.
 ### Optional recovery after an empty frame
 
 Use `PlateRecognizer(model="balanced", model_dir="local/road", offline=True, preprocessing="opencv", recover=True)`
-or `platevision recognize car.jpg --model balanced --model-dir local/road --recover`.
+or `platefox recognize car.jpg --model balanced --model-dir local/road --recover`.
 Requires OpenCV. Applies to full-frame recognition, including batches and streams.
 If any read passed on a frame, keep the frame results unchanged. Otherwise try
 exposure lift for dark images, bounded inverse blur on crops up to 512 px
@@ -196,10 +198,10 @@ frames. File and USB camera input behavior is unchanged.
 
 For a known light plate crop with two letters, four digits and two letters,
 install the OpenCV extra and run
-`platevision recognize crop.png --cropped --ua-standard`.
+`platefox recognize crop.png --cropped --ua-standard`.
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(ua_standard=True, offline=True) as reader:
     plate = reader.recognize_plate("crop.png")
@@ -221,11 +223,11 @@ It is unsuitable for personalized or multiline plates.
 ### Experimental whole-row Ukrainian reader
 
 For known standard Ukrainian single-line crops, install the OpenCV extra and run
-`platevision recognize plate.png --cropped --ua-sequence`. No external download
+`platefox recognize plate.png --cropped --ua-sequence`. No external download
 is required for that command.
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 
 with PlateRecognizer(ua_sequence=True, offline=True) as reader:
     plate = reader.recognize_plate("plate.png")
@@ -255,7 +257,7 @@ and no confidence rejection. Only use checkpoints you generated yourself.
 Use the full-run candidate locally with the cached Balanced detector.
 
 ~~~python
-from platevision import PlateRecognizer
+from platefox import PlateRecognizer
 with PlateRecognizer(model=("local/road/balanced/detector.json", "local/cnn/ocr.json"),
                      model_dir="local/road", offline=True, preprocessing="opencv") as reader:
     results = reader.recognize("car.jpg")
@@ -265,16 +267,16 @@ The model is constrained to standard UA LLDDDDLL. User-facing recognition
 can reject low-confidence predictions. No bundled weights are replaced.
 
 
-Run improve_cnn.cmd after train_cnn.cmd to fine-tune the original best checkpoint for ten epochs. Outputs go to local/cnn-v2. If no validation gain, epoch 0 wins. Run python -m benchmarks.cnn_views --folder local/cnn-v2 to produce ocr-five.json. Select a local manifest via ocr_manifest or --ocr-manifest. Example for the first CNN: platevision recognize crop.png --cropped --ocr-manifest local/cnn/ocr-five.json.
+Run improve_cnn.cmd after train_cnn.cmd to fine-tune the original best checkpoint for ten epochs. Outputs go to local/cnn-v2. If no validation gain, epoch 0 wins. Run python -m benchmarks.cnn_views --folder local/cnn-v2 to produce ocr-five.json. Select a local manifest via ocr_manifest or --ocr-manifest. Example for the first CNN: platefox recognize crop.png --cropped --ocr-manifest local/cnn/ocr-five.json.
 
 
 Run train_cnn_v3.cmd after improve_cnn.cmd. It initializes a horizontal residual branch at zero on the best v2 weights. Ten epochs use the same cached crops. Resume with the same command. Model selection uses five-view validation exact matches, retaining epoch zero on ties. See local/cnn-v3/result.json and compare test_five against v2. The test set has been used before. For a smoke run use --pilot.
 
 
-Run train_cnn_v4.cmd after v3 to fine-tune for ten epochs using random projective transforms and downsampling. Selection compares five-view validation accuracy against the starting v3 weights. See local/cnn-v4/views.json for all modes. For a completed model, python -m benchmarks.cnn_views --folder local/cnn-v3 creates the optional manifest used by platevision recognize crop.png --cropped --ocr-manifest local/cnn-v3/ocr-perspective.json. Uncertain rows get six additional warp candidates. This can increase latency and confidence on incorrect predictions.
+Run train_cnn_v4.cmd after v3 to fine-tune for ten epochs using random projective transforms and downsampling. Selection compares five-view validation accuracy against the starting v3 weights. See local/cnn-v4/views.json for all modes. For a completed model, python -m benchmarks.cnn_views --folder local/cnn-v3 creates the optional manifest used by platefox recognize crop.png --cropped --ocr-manifest local/cnn-v3/ocr-perspective.json. Uncertain rows get six additional warp candidates. This can increase latency and confidence on incorrect predictions.
 
 
-Optional whole-row voting for local CNNs: platevision recognize crop.png --cropped --ocr-manifest local/cnn-v4/ocr.json --secondary-ocr local/cnn-v3/ocr.json. Python equivalents are ocr_manifest and secondary_ocr. Both use perspective retry. When any primary character scores below 0.70, select the complete read with higher mean confidence, keeping the primary on ties. A different competing string remains in alternatives.
+Optional whole-row voting for local CNNs: platefox recognize crop.png --cropped --ocr-manifest local/cnn-v4/ocr.json --secondary-ocr local/cnn-v3/ocr.json. Python equivalents are ocr_manifest and secondary_ocr. Both use perspective retry. When any primary character scores below 0.70, select the complete read with higher mean confidence, keeping the primary on ties. A different competing string remains in alternatives.
 
 
 Optional OpenCV corner estimation and multiscale detection
@@ -287,7 +289,7 @@ Use PlateRecognizer(model="balanced", model_dir="local/road", offline=True, prep
 On Windows with the existing training environment and local/cnn-deps, train_corners.cmd --pilot samples 16 ZIP ranges. train_corners.cmd selects the complete splits, transferring about 10.6 GB before cache reuse. It retains only crop blocks and metadata and resumes at block and epoch boundaries. Full and pilot outputs are separate. Example using local models
 
 ~~~sh
-platevision recognize car.jpg --model balanced --model-dir local/road --preprocessing opencv --corner-model local/corners/pilot/corners.json --ocr-manifest local/cnn-v4/ocr-perspective.json
+platefox recognize car.jpg --model balanced --model-dir local/road --preprocessing opencv --corner-model local/corners/pilot/corners.json --ocr-manifest local/cnn-v4/ocr-perspective.json
 ~~~
 
 Use corner_model in Python. A valid predicted quadrilateral competes with the original box using OCR confidence. Bad predictions can still harm reading. The optional model is not distributed.

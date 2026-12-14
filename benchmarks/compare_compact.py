@@ -7,8 +7,8 @@ import numpy as np
 
 from benchmarks.ua_originals import canonical, iou, samples
 from benchmarks.ua_road import dataset
-from platevision import PlateRecognizer
-from platevision.recognizer import read_bgr
+from platefox import PlateRecognizer
+from platefox.recognizer import read_bgr
 
 
 def compare(readers, rows):

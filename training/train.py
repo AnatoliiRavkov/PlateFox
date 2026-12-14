@@ -6,7 +6,7 @@ from string import ascii_uppercase, digits
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from platevision.preprocessing import glyphs, plate_features
+from platefox.preprocessing import glyphs, plate_features
 from training.export_onnx import export
 from training.generate import render, number
 
