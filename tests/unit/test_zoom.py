@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import numpy as np
 
 from platefox.detector import PlateDetector
@@ -5,7 +7,7 @@ from platefox.detector import PlateDetector
 
 def test_zoom_batch_offsets_and_threshold():
     class Network:
-        cfg = {"decoder": "packed", "size": [256, 256], "color": "GRAY",
+        cfg: ClassVar[dict] = {"decoder": "packed", "size": [256, 256], "color": "GRAY",
                "layout": "NCHW", "scale": 1/255}
 
         def run(self, inputs):

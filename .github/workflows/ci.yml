@@ -1,0 +1,45 @@
+name: checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        python: ['3.10','3.11','3.12','3.13','3.14']
+        exclude:
+          # No CPython 3.14 x86_64 macOS wheel published by ONNX Runtime.
+          - os: macos-15-intel
+            python: '3.14'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install build pytest psutil --only-binary=":all:"
+      - run: python -m build
+      - name: Install built wheel with binary dependencies
+        run: python -c "import glob,subprocess,sys; subprocess.check_call([sys.executable,'-m','pip','install','--only-binary=:all:',glob.glob('dist/*.whl')[0]+'[opencv,video]'])"
+      - run: python -m pip check
+      - run: python -I -c "import platefox,platevision; assert platefox.PlateRecognizer is platevision.PlateRecognizer"
+      - run: platefox doctor
+      - run: platevision --version
+      - run: python -m pytest -q
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ruff mypy numpy Pillow onnxruntime opencv-python-headless av --only-binary=":all:"
+      - run: ruff check src tests
+      - run: mypy src
+

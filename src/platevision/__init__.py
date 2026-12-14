@@ -1,11 +1,12 @@
 """Compatibility imports for applications migrating to PlateFox."""
 
-from importlib import import_module
 import sys
+from importlib import import_module
 
-from platefox import Detection, PlateRecognizer, PlateResult, __version__ as __version__
+from platefox import Detection, PlateRecognizer, PlateResult
+from platefox import __version__ as __version__
 
-__all__ = ["PlateRecognizer", "PlateResult", "Detection"]
+__all__ = ["Detection", "PlateRecognizer", "PlateResult"]
 
 # Share class identity, module state and caches with the canonical package.
 for _name in (
@@ -18,6 +19,7 @@ for _name in (
     "detector",
     "fields",
     "geometry",
+    "hub",
     "model_manager",
     "ocr",
     "preprocessing",

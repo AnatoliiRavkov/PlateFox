@@ -18,6 +18,33 @@ def test_format_margin_and_tie():
     assert choose_ua_format(m, ("", [], []), -margin) == m
 
 
+def test_route_reads_one_network_unless_margin_is_unclear():
+    base = {"decoder": "ua_cnn", "size": [128, 24], "alphabet": "AB12"}
+    sharp, flat = np.tile([.999, .001], (8, 1)), np.tile([.55, .45], (8, 1))
+
+    class Net:
+        def __init__(self, slots, confident):
+            self.cfg = {**base, "slots": slots}
+            self.confident = confident
+
+        def run(self, rows):
+            # Row marker 0: modern prefix, 1: legacy prefix, 2: ambiguous.
+            return [[sharp if self.confident(int(r.flat[0])) else flat] for r in rows]
+
+    ocr = PlateOCR(Net("LLDDDDLL", lambda k: k in (0, 2)),
+                   legacy=Net("DDDDDLL", lambda k: k in (1, 2)), route=(-1, 1))
+    calls = {}
+    ocr._read_rows = lambda crops, rows: calls.setdefault("modern", crops) and [("M", [1.], [])] * len(crops)
+    ocr.legacy._read_rows = lambda crops, rows: calls.setdefault("legacy", crops) and [("L", [1.], [])] * len(crops)
+    ocr._both = lambda crops, rows: calls.setdefault("both", crops) and [("B", [1.], [])] * len(crops)
+    rows = [np.full((1, 2, 2), k, np.float32) for k in (0, 1, 2)] + [None]
+    out = ocr._routed(["c0", "c1", "c2", "c3"], rows)
+    assert [o[0] for o in out] == ["M", "L", "B", ""]
+    assert calls == {"modern": ["c0"], "legacy": ["c1"], "both": ["c2"]}
+    with pytest.raises(ValueError, match="route"):
+        PlateOCR(Net("LLDDDDLL", bool), route=(-1, 1))
+
+
 def test_formats_reject_swapped_networks():
     cfg = {"decoder": "ua_cnn", "slots": "DDDDDLL"}
     with pytest.raises(ValueError, match="LLDDDDLL"):

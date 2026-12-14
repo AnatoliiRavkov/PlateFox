@@ -29,7 +29,7 @@ def test_direct_tensor(shape,color):
     frame = np.empty(shape, np.uint8)
     frame[:] = (7,41,193)
     original = frame.copy()
-    cfg = dict(size=[64,64],color=color,scale=1/255,layout="NCHW")
+    cfg = {"size": [64,64],"color": color,"scale": 1/255,"layout": "NCHW"}
     assert read_bgr(frame) is frame
     direct, transform = bgr_tensor(frame,cfg)
     padded, reference = letterbox(read(frame),cfg["size"])

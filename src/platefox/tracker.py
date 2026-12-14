@@ -59,11 +59,11 @@ class Tracker:
                 _,history,last,when = self.tracks[key]
             history.append(replace(p,track_id=key))
             best = vote(history)
-            if sum(v.text==best.text for v in history)>=self.minimum:
-                if last!=best.text or now-when>=self.interval:
-                    self._emit("confirmed" if last is None else "updated",best)
-                    out.append(best)
-                    last,when = best.text,now
+            if (sum(v.text==best.text for v in history)>=self.minimum
+                    and (last!=best.text or now-when>=self.interval)):
+                self._emit("confirmed" if last is None else "updated",best)
+                out.append(best)
+                last,when = best.text,now
             self.tracks[key] = self.frame,history,last,when
         for key in available:
             idx,hist,_,_ = self.tracks[key]

@@ -1,7 +1,7 @@
 import numpy as np
 
 from .geometry import letterbox
-from .preprocessing import spans, plate_features, bgr_tensor
+from .preprocessing import bgr_tensor, plate_features, spans
 from .runtime import tensor
 from .types import Detection
 
@@ -102,6 +102,36 @@ def tile_starts(length: int, size: int | None) -> list[int]:
     return [round(i * last / count) for i in range(count+1)]
 
 
+def low_light(im, limit=100.):
+    """Return a locally equalized copy of a dim frame, or None for brighter frames.
+
+    Mean luminance below ``limit`` (0-255) triggers CLAHE (clip 3, 8x8 grid) on
+    luminance only. Geometry is unchanged, so boxes stay in the original frame.
+    """
+    import cv2
+    array = isinstance(im, np.ndarray)
+    data = im if array else np.asarray(im.convert("RGB"))
+    step = max(1, max(data.shape[:2]) // 256)
+    sample = np.ascontiguousarray(data[::step, ::step])
+    gray = sample if sample.ndim == 2 else cv2.cvtColor(
+        sample, cv2.COLOR_BGR2GRAY if array else cv2.COLOR_RGB2GRAY)
+    if float(gray.mean()) >= limit:
+        return None
+    clahe = cv2.createCLAHE(3., (8, 8))
+    if data.ndim == 2:
+        out = clahe.apply(data)
+    else:
+        code, back = ((cv2.COLOR_BGR2LAB, cv2.COLOR_LAB2BGR) if array
+                      else (cv2.COLOR_RGB2LAB, cv2.COLOR_LAB2RGB))
+        lab = cv2.cvtColor(data, code)
+        lab[:, :, 0] = clahe.apply(lab[:, :, 0])
+        out = cv2.cvtColor(lab, back)
+    if array:
+        return out
+    from PIL import Image
+    return Image.fromarray(out)
+
+
 class PlateDetector:
     """Run the connected-component classifier or an end-to-end detector."""
     def __init__(self, network, threshold=.4, iou_threshold=.45, tile_size=None, zoom_threshold=.1):
@@ -118,6 +148,50 @@ class PlateDetector:
             return self.detect_batch(images)
         groups, candidates = self._zoom_candidates(images)
         return self._merge_zoom(groups, candidates, .70, self.threshold)
+
+    def detect_low_light(self, images, limit=100., floor=.05):
+        """Single original pass at ``floor`` reused for both output and retry support."""
+        if self.net.cfg["decoder"] == "region" or self.threshold <= floor:
+            return self.detect_batch(images)
+        weak = PlateDetector(self.net, floor, self.iou, self.tile).detect_batch(images)
+        groups = [[d for d in g if d.confidence >= self.threshold] for g in weak]
+        return self.retry_low_light(images, groups, limit, floor, weak)
+
+    def retry_low_light(self, images, groups, limit=100., floor=.05, weak=None):
+        """Add detections from an equalized copy of dim frames.
+
+        A box from the equalized frame is kept only if the original frame has a
+        proposal (score >= floor) with IoU >= 0.5; its score is the mean of both
+        and must reach the detection threshold. Results are merged by NMS.
+        ``weak`` may hold precomputed original detections at ``floor``.
+        """
+        if self.net.cfg["decoder"] == "region" or self.threshold <= floor:
+            return groups
+        indices, enhanced = [], []
+        for i, im in enumerate(images):
+            lifted = low_light(im, limit)
+            if lifted is not None:
+                indices.append(i)
+                enhanced.append(lifted)
+        if not indices:
+            return groups
+        low = PlateDetector(self.net, floor, self.iou, self.tile)
+        if weak is None:
+            found = low.detect_batch([images[i] for i in indices] + enhanced)
+            originals, lifted = found[:len(indices)], found[len(indices):]
+        else:
+            originals, lifted = [weak[i] for i in indices], low.detect_batch(enhanced)
+        out = list(groups)
+        for k, i in enumerate(indices):
+            extra = []
+            for d in lifted[k]:
+                support = [w.confidence for w in originals[k] if iou(d.bbox, w.bbox) >= .5]
+                score = (d.confidence + max(support)) / 2 if support else 0.
+                if score >= self.threshold:
+                    extra.append(Detection(d.bbox, score, d.corners))
+            if extra:
+                out[i] = nms(list(groups[i]) + extra, self.iou)
+        return out
 
     def _merge_zoom(self, groups, candidates, overlap, confidence):
         return [
@@ -191,10 +265,9 @@ class PlateDetector:
                 if score>=self.threshold:
                     results[i].append(Detection(params,score))
                 continue
-            x,y,px,py,sx,sy = params
-            w,h = sizes[i]
-
-            def inverse(a,b):
+            def inverse(a,b,transform=params,extent=sizes[i]):
+                x,y,px,py,sx,sy = transform
+                w,h = extent
                 return (float(np.clip(x+(a-px)/sx,0,w)),float(np.clip(y+(b-py)/sy,0,h)))
 
             for box,score,points in rows(out):

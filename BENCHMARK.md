@@ -434,3 +434,49 @@ Reuse predictions by crop index and pixel rectangle in blocks of 32, discarding 
 
 ### Automatic Ukrainian format selection
 Run python -m benchmarks.ua_formats with local research weights. AUTO.RIA original single-line test crops. Modern 2025 archive filtered by cached test hashes, 2056 tested, 2051 returned, 1994 correct formats, 1938 exact (94.26%). UA-1995 same 2088 as above, 2082 returned, 2077 correct formats, 2029 exact (97.17%). Total 4071/4144 correct formats and 3967/4144 exact. Rejects counted as misses. Separate from compact frames. Tested both whole-row confidence and prefix margin on these sets, so further evaluation needs new data. Both OCRs run, latency unmeasured. Legacy alone got seven more exact than auto on the old set. 102 tests passed, 12 skipped. Local version only.
+
+## PlateFox local Model Hub smoke test
+First ten samples from each cited iterator. Modern test crops via benchmarks.ua_formats.modern yielded 8/10 ua-nano, 9/10 ua-balanced and 9/10 ua-auto. UA-1995 validation crops via benchmarks.ua1995_views.validation yielded 10/10 for ua-auto and ua-1995. First ten development photos via benchmarks.ua_originals.samples yielded 10/10 for ua-accurate, requiring exact canonical text and IoU >= 0.5. Small functional checks only. No combined accuracy estimate.
+
+## 0.2.0rc1 release checks (Windows 10 x64, CPython 3.12.10, ORT 1.32 CPU)
+
+Synthetic MP4 stability test via python -m benchmarks.video_soak --cycles 50 --frames 100. One warmup cycle then 5000 frames in 50.54 seconds, repeated 640x360 synthetic scene, default bundled profile, OCR reuse disabled, 2 intra-op threads. RSS sampled after each file, 99,815,424 bytes initially and 99,971,072 at finish and sampled maximum. Process threads 27 to 28. Short sample only. No claim of continuous 24-hour operation.
+
+RTSP failure handling via python -m benchmarks.rtsp_stall with a loopback TCP server that accepts connections but never replies. Timeout parameter 0.5 s. Failure returned in 0.765 s without reconnect. With reconnect a second connection was observed and the test stopped after 1.110 s. This covers handshake stalls only.
+
+Separate real low-light AUTO.RIA test_wog detector evaluation using benchmarks.detector_v2.measure on cached 512 frames, 2 threads. 156 frames, 157 labeled plates. ua-balanced matched 101/157 (64.33%) with 101 predictions. ua-accurate matched 106/157 (67.52%) with 106 predictions. On 13 boxes under 48 pixels wide the results were 4 and 6 matches respectively. IoU threshold 0.5. These frames have been evaluated previously. No OCR ground truth. No comparison against fresh camera data.
+
+### Low-light detection retry (opt-in, 2026-12-14)
+python -m benchmarks.night_detect, CPU, 2 intra-op threads, OpenCV, cached 512 grayscale frames from local/detection-v2, Hub profiles from local/hub-installed. Rule selected on validation only (benchmarks.night_cache + benchmarks.night_eval, grid over CLAHE/gamma/stretch, brightness gate, support and acceptance scores) and then frozen; WOG replayed once. Rule: frames with mean luminance < 100 get a CLAHE copy (clip 3, 8x8, luminance only); an equalized box is accepted only if the original frame has a proposal at score >= 0.05 with IoU >= 0.5, score = mean of both >= detection threshold, merged by NMS in original coordinates.
+Validation misses before the change: 211 for ua-balanced, 183 in day frames, 116 narrower than 48 px, 118 with best raw score 0.25-0.40, 56 with no proposal at all. Validation has only 256 dim frames (mean < 100), 6 below 60. Lighting is not the main cause of validation misses.
+|Profile|Split|Off hits/labels, preds|On hits/labels, preds|Neg. frames with FP off/on|
+|-|-|-|-|-|
+|ua-balanced|val day (1906 fr.)|1146/1329, 1285|unchanged (gate not triggered)|88/657 both|
+|ua-balanced|val dim (256 fr.)|144/172, 162|148/172, 169|9/91 vs 10/91|
+|ua-balanced|WOG (156 fr.)|101/157, 101|108/157, 108 (small 4 to 5/13)|no negatives|
+|ua-accurate|val day|1161/1329, 1305|unchanged|90/657 both|
+|ua-accurate|val dim|146/172, 165|149/172, 170|9/91 vs 10/91|
+|ua-accurate|WOG|106/157, 106|113/157, 113 (small 6 to 7/13)|no negatives|
+WOG recall 64.33% to 68.79% (balanced) and 67.52% to 71.97% (accurate), precision stays 100% on WOG but val-dim precision falls 88.89% to 87.57% (balanced) and 88.48% to 87.65% (accurate). Latency on WOG, same process, 3 interleaved repeats: balanced median/P95 13.7/19.1 to 29.5/49.6 ms, accurate 15.6/31.5 to 41.0/70.1 ms (one or two extra detector passes on dim frames). Day frames add the brightness check and low-threshold postprocessing, about +1 to +3 ms median in single runs. RSS rose about 8 to 17 MB within the benchmark process; absolute RSS (~1.8 GB) is dominated by the cached frames held in memory, so no absolute footprint claim. Kept off by default: validation gain is small (3 to 4 plates with 1 extra FP frame) and WOG has been seen before. No night negative frames and no fresh night camera data are available, so night false-positive rate is unmeasured. Results in local/night-detect.jsonl.
+
+### Cheaper UA format routing (opt-in, 2026-12-14)
+python -m benchmarks.ua_routing cache local/ua-routing.pkl, then eval and verify " -3,2". Same crops as benchmarks.ua_formats: 2056 modern AUTO.RIA test crops and 2088 UA-1995 test crops, CPU 2 threads. The cache replays the current auto path exactly (format 4071, exact 3967). Routing rule: one plain view per network, prefix margin > 2 reads only the modern OCR, < -3 only UA-1995, otherwise the current five-view comparison plus both readers. Thresholds selected on even-indexed crops; odd-indexed crops (2072) gave current 1977 exact, 89 wrong, 6 missed vs routed 1976, 90, 6. Unclear crops sent to the full path: 236/4141 (5.7%).
+End-to-end recognize_plate on all 4144 crops: current format 4071, exact 3967, returned 4133 (11 rejects) vs routed format 4070, exact 3966, returned 4133. Wrong format choice 73 vs 74 (1.76% vs 1.79%). Latency mean/median/P95 23.98/18.91/58.85 ms vs 13.14/8.49/39.63 ms. Per stage means from the cache: crop tensor 2.95, single views 0.58, five-view margins 1.79, modern read 1.56, UA-1995 refined read 9.98 ms. Both sets were already used for earlier tuning; no fresh labels. Default unchanged; PlateRecognizer(ua_format_route=(-3, 2)) enables it.
+
+### Live soak harness
+benchmarks.live_soak and live_soak.cmd: bounded run (max 48 h) on PLATEFOX_SOAK_SOURCE or a looped --file, JSON line every --sample seconds with RSS, threads, handles, processed frames, plate count and reconnects. No URL or plate text logged. Self-test only: 122 s on a looped synthetic 640x360 MP4, ua-balanced, fps 5, 9116 frames, RSS 106.0 MB at 10 s and 105.4 MB at end, threads 20 to 16 and handles 312 to 306 after the stop. No real camera run yet.
+
+### Per-frame CPU profile (INT8/native decision), 2026-12-14
+python -m benchmarks.profile_frames: 29 AUTO.RIA development frames from local/ua (24 one-line, 5 two-line), decoded once, warm, CPU, 2 intra-op threads, cProfile on. ua-balanced median/P95 15.1/23.1 ms; ONNX Runtime run is 61% of self time, cv2.resize 6%. ua-accurate median/P95 25.7/767.4 ms; 8 of 29 frames took 276-855 ms (both layouts). There ONNX Runtime is only 19% of self time; the rest is Python/OpenCV in the compact and field retries (resize 10%, warpAffine 10%, fields._layouts 9%). Conclusion: INT8 could only help ua-balanced, and the earlier local INT8 detector was slower on this CPU; the ua-accurate tail needs fewer or bounded retry views (or native code for fields/stacked), not quantization. Profiler overhead inflates absolute times; shares are indicative. Same reused development frames.
+### ua-accurate retry budget, 2026-12-14
+New retry_views caps extra field-network views per frame (recover_fields 34 per pose, three-row 45/135 per crop, zoom rows 144 per crop, two-row vote 45 per crop); a step that would overflow is skipped before its views are built. Deterministic, unlike a time limit. ua-accurate default "auto" = 600, chosen on even ua_compact frames (largest cut with at most one lost exact read); retry_views=None restores unbounded retries. Other profiles and explicit manifests stay unbounded.
+python -m benchmarks.ua_compact --compact-ocr local/compact/experiment/ocr.json --field-ocr local/compact/fields/ocr.json --field-candidates 6 --zoom-threshold .25 --three-row-retry [--retry-views N], 214 reused AUTO.RIA compact targets, exact even/odd, single exact, mean/median/P95 ms:
+|views|exact|single|ms|
+|-|-|-|-|
+|unbounded|106/106 (212)|209|114.8/50.9/332.9|
+|900|105/105 (210)|207|108.4/49.2/327.9|
+|750|105/104 (209)|206|109.8/50.7/315.7|
+|600|105/104 (209)|206|110.0/51.8/313.8|
+|400|104/104 (208)|205|108.1/50.7/320.9|
+|250|102/103 (205)|202|96.1/50.2/264.4|
+29 local/ua development frames, profile ua-accurate, any exact 21/29 for every budget; median/P95/max ms unbounded 23.8/724.3/789, default 600 23.2/386.5/411, 400 25.3/309.2/311. The slow frames there are mostly formats outside the 22-character alphabet (older two-line, Cyrillic) where retries add time and sometimes a false reading. Trade-off: 3 fewer exact compact reads (212 to 209, 1.4 pp) for roughly half the worst-case latency. Both sets were used during development.

@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import overload
-from time import perf_counter
 from threading import Event
+from time import perf_counter
+from typing import overload
 
 import numpy as np
 from PIL import ImageDraw
@@ -10,7 +10,7 @@ from .detector import PlateDetector
 from .geometry import PlateRectifier
 from .model_manager import BUILTIN, ModelManager
 from .ocr import PlateOCR
-from .preprocessing import read, read_bgr, Source, enhance
+from .preprocessing import Source, enhance, read, read_bgr
 from .runtime import Network
 from .types import Detection, PlateResult
 from .validator import PlateValidator
@@ -33,10 +33,42 @@ class PlateRecognizer:
                  fallback: "PlateRecognizer | None"=None, fallback_threshold: float=.95,
                  field_ocr_manifest: str | Path | None=None,
                  field_candidates: int | None=None, three_row_retry: bool=False,
-                 ua_1995_manifest: str | Path | None=None):
+                 ua_1995_manifest: str | Path | None=None, low_light_retry: bool=False,
+                 ua_format_route: tuple[float, float] | None=None,
+                 retry_views: int | str | None="auto"):
+        from .hub import PROFILES
+        manager = ModelManager(model_dir,offline,auto_download)
+        if isinstance(model,str) and model in PROFILES:
+            if any((ua_standard,ua_sequence,ocr_manifest,detector_manifest,secondary_ocr,
+                    ua_1995_manifest,compact_ocr_manifest,field_ocr_manifest)):
+                raise ValueError("Choose a PlateFox profile or explicit model manifests")
+            try:
+                import cv2  # noqa: F401
+            except ImportError as exc:
+                raise ImportError("Install platefox[opencv] for Ukrainian profiles") from exc
+            assets=manager.install_profile(model)
+            detector_manifest=assets["detector"]
+            ocr_manifest=assets.get("modern") or assets["legacy"]
+            preprocessing="opencv"
+            if model=="ua-auto":
+                ua_1995_manifest=assets["legacy"]
+            if model=="ua-accurate":
+                compact_ocr_manifest=assets["compact"]
+                field_ocr_manifest=assets["fields"]
+                adaptive_zoom=three_row_retry=True
+                field_candidates=6 if field_candidates is None else field_candidates
+                zoom_threshold=.25 if zoom_threshold==.1 else zoom_threshold
+                # Selected on even ua_compact frames: caps the slow tail of field retries.
+                retry_views=600 if retry_views=="auto" else retry_views
         if three_row_retry and field_ocr_manifest is None:
             raise ValueError("three_row_retry requires field_ocr_manifest")
         self.three_row_retry = three_row_retry
+        if retry_views == "auto":
+            retry_views = None
+        if retry_views is not None and (not isinstance(retry_views, int) or retry_views < 0):
+            raise ValueError("retry_views must be a non-negative integer or None")
+        self.retry_views = retry_views
+        self._retry_left: int | None = None
         if field_candidates is not None and (not isinstance(field_candidates,int) or field_candidates < 1):
             raise ValueError("field_candidates must be a positive integer")
         self.field_candidates = field_candidates
@@ -46,13 +78,13 @@ class PlateRecognizer:
         self.fallback_threshold = fallback_threshold
         self.compact_retry = compact_retry
         self.adaptive_zoom = adaptive_zoom
+        self.low_light_retry = low_light_retry
         self.refine_corners = refine_corners
         self.multiscale = multiscale
         if sum((ua_standard,ua_sequence,ocr_manifest is not None))>1:
             raise ValueError("Choose one single-line UA OCR model")
         self.recover = recover
         self.ua_stacked = ua_stacked
-        manager = ModelManager(model_dir,offline,auto_download)
         self._letter_args = (BUILTIN/"ua_letters.json",manager,device,
                              intra_op_num_threads,inter_op_num_threads)
         self.ua_cyrillic = ua_cyrillic
@@ -63,7 +95,7 @@ class PlateRecognizer:
         elif model=="synthetic":
             paths = [BUILTIN/"region.json",BUILTIN/"glyph.json"]
         elif isinstance(model,(tuple,list)):
-            paths = model
+            paths = list(model)
         elif Path(model).is_dir():
             paths = [Path(model)/name for name in ("detector.json","ocr.json")]
         else:
@@ -84,7 +116,9 @@ class PlateRecognizer:
                      and cfg["layout"] == "NCHW" and cfg["color"] in ("RGB", "BGR", "GRAY"))
         secondary = Network(secondary_ocr,manager,device,intra_op_num_threads,inter_op_num_threads) if secondary_ocr else None
         legacy = Network(Path(ua_1995_manifest),manager,device,intra_op_num_threads,inter_op_num_threads) if ua_1995_manifest else None
-        self.ocr = PlateOCR(ocr,secondary,legacy)
+        if ua_format_route is not None and legacy is None:
+            raise ValueError("ua_format_route requires ua-auto or ua_1995_manifest")
+        self.ocr = PlateOCR(ocr,secondary,legacy,ua_format_route)
         self.compact_net = None
         if compact_ocr_manifest is not None:
             compact = Network(Path(compact_ocr_manifest), manager, device,
@@ -152,6 +186,10 @@ class PlateRecognizer:
     def _detect(self,frames,detector=None):
         if self.adaptive_zoom and detector is None:
             groups = self.detector.detect_zoom(frames)
+            if self.low_light_retry:
+                groups = self.detector.retry_low_light(frames, groups)
+        elif self.low_light_retry and detector is None:
+            groups = self.detector.detect_low_light(frames)
         else:
             groups = (detector or self.detector).detect_batch(frames)
         if self.multiscale and detector is None:
@@ -291,9 +329,14 @@ class PlateRecognizer:
         if self.field_net is not None:
             from .fields import recover_fields, recover_three_rows
             for frame, output in zip(frames, results, strict=True):
-                cached = recover_fields(self, frame, output, start)
-                if self.three_row_retry:
-                    recover_three_rows(self, frame, output, start, cached)
+                # Per-frame cap on extra field-network views; None keeps retries unbounded.
+                self._retry_left = self.retry_views
+                try:
+                    cached = recover_fields(self, frame, output, start)
+                    if self.three_row_retry:
+                        recover_three_rows(self, frame, output, start, cached)
+                finally:
+                    self._retry_left = None
         if self.fallback is not None:
             self._fallback_batch(images, results, start)
         return results

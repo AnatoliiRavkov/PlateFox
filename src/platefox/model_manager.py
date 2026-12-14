@@ -95,6 +95,53 @@ class ModelManager:
                 tmp.unlink(missing_ok=True)
         return path
 
+    def install_profile(self, profile, source_dir=None):
+        """Install pinned weights from the cache, an offline directory or HTTPS."""
+        from .hub import catalog
+        configs=catalog(profile)
+        folder=self.root/profile
+        paths={}
+        for role,cfg in configs.items():
+            if source_dir is not None:
+                self._import_file(Path(source_dir)/cfg["file"],cfg)
+            if cfg["license"]=="LicenseRef-Pending" and self.download:
+                cached=self.root/cfg["sha256"]/cfg["file"]
+                if not cached.is_file() or digest(cached)!=cfg["sha256"]:
+                    raise FileNotFoundError("Public weights pending. Use models download with --from-dir")
+            self.fetch(cfg["source"],cfg["file"],cfg["sha256"])
+            paths[role]=folder/(role+".json")
+        folder.mkdir(parents=True,exist_ok=True)
+        with lock(folder/"install.lock"):
+            for role,path in paths.items():
+                data=json.dumps(configs[role],indent=2).encode()
+                if path.is_file() and path.read_bytes()==data:
+                    continue
+                with tempfile.NamedTemporaryFile(dir=folder,delete=False) as fp:
+                    tmp=Path(fp.name)
+                try:
+                    tmp.write_bytes(data)
+                    tmp.replace(path)
+                finally:
+                    tmp.unlink(missing_ok=True)
+        return paths
+
+    def _import_file(self, source, cfg):
+        from shutil import copyfile
+        path=self.root/cfg["sha256"]/cfg["file"]
+        if not source.is_file() or source.stat().st_size!=cfg["bytes"]:
+            raise ValueError(f"Missing or invalid {source.name}")
+        path.parent.mkdir(parents=True,exist_ok=True)
+        with lock(path.with_suffix(".lock")):
+            with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as fp:
+                tmp=Path(fp.name)
+            try:
+                copyfile(source,tmp)
+                if digest(tmp)!=cfg["sha256"]:
+                    raise ValueError("SHA256 mismatch")
+                tmp.replace(path)
+            finally:
+                tmp.unlink(missing_ok=True)
+
     def upstream(self, profile, trust_first_download=False, *, detector_only=False):
         """Resolve pinned assets. The legacy trust flag cannot disable checks."""
         configs = profile_configs(profile)
@@ -141,7 +188,7 @@ def profile_configs(profile: str) -> tuple[dict, dict]:
         ocr = "cct_xs_v1_global.onnx"
         ocr_pin = "c1ae2ae031b10f8ab7ed6e3cdaf8d9c753477e299dbad3579c8f705a7d882134"
     base = "https://github.com/ankandrew/"
-    common = dict(schema=1, license="unverified", color="RGB")
+    common = {"schema": 1, "license": "unverified", "color": "RGB"}
     return (
         dict(**common, file=detector, sha256=pin, version="assets",
              source=base+"open-image-models/releases/download/assets/"+detector,

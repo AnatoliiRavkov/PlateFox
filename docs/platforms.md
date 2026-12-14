@@ -17,3 +17,4 @@ Evidence for direct dependencies by Python group
 - Optional [OpenCV headless](https://pypi.org/project/opencv-python-headless/5.1.0.95/#files) lists cp37-abi3 for all five architectures. Check platform minimums and NumPy constraints with pip. PyAV is an additional optional dependency.
 
 Listed means compatible architecture and ABI tags exist for individual direct dependencies. No full resolver, driver, OS edition, optional backend, free-threaded interpreter, musl or device guarantee. Windows Server, Windows 11 and Raspberry Pi 5 were not exercised. Use pip install --only-binary=:all: for dependencies on the target.
+PlateFox 0.2.0rc1 [GitHub Actions](https://github.com/AnatoliiRavkov/PlateFox/actions/runs/49283202643) passed on Windows x64, Ubuntu x64 and ARM64 and macOS Apple Silicon for Python 3.10 through 3.14, plus Intel macOS on 3.10 through 3.13. These are hosted runners. No physical Raspberry Pi test.

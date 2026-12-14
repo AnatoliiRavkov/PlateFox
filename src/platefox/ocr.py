@@ -93,10 +93,16 @@ def alignment(probs, alphabet, blank, text):
 class PlateOCR:
     """Batched segmented or sequence plate OCR."""
 
-    def __init__(self, network, secondary=None, legacy=None):
+    def __init__(self, network, secondary=None, legacy=None, route=None):
         self.net = network
         self.secondary = secondary
         self.legacy = None
+        if route is not None:
+            lo, hi = map(float, route)
+            if legacy is None or not lo <= hi:
+                raise ValueError("route needs a legacy OCR and (low, high) with low <= high")
+            route = (lo, hi)
+        self.route = route
         if legacy is not None:
             if (
                 network.cfg.get("decoder") != "ua_cnn"
@@ -152,24 +158,9 @@ class PlateOCR:
             rows = [sequence_tensor(crop) for crop in crops]
             if self.legacy is None:
                 return self._read_rows(crops, rows)
-            from .cnn import ensemble
-
-            valid = [row for row in rows if row is not None]
-            decisions = iter(
-                ua_prefix_margin(m[0], l[0])
-                for m, l in zip(
-                    ensemble(self.net, valid),
-                    ensemble(self.legacy.net, valid),
-                    strict=True,
-                )
-            )
-            margins = [next(decisions) if row is not None else 0 for row in rows]
-            modern = self._read_rows(crops, rows)
-            older = self.legacy._read_rows(crops, rows)
-            return [
-                choose_ua_format(m, l, gap)
-                for m, l, gap in zip(modern, older, margins, strict=True)
-            ]
+            if self.route is not None:
+                return self._routed(crops, rows)
+            return self._both(crops, rows)
         if cfg["decoder"] == "ua_sequence":
             from .standard import predict_sequence
 
@@ -178,6 +169,52 @@ class PlateOCR:
             from .standard import predict_standard
 
             return predict_standard(crops, self.net)
+        return self._generic(crops)
+
+    def _routed(self, crops, rows):
+        """Pick the format from one cheap view per network; read both only if unclear."""
+        lo, hi = self.route
+        valid = [i for i, row in enumerate(rows) if row is not None]
+        modern = list(self.net.run([rows[i] for i in valid])) if valid else []
+        legacy = list(self.legacy.net.run([rows[i] for i in valid])) if valid else []
+        groups: dict[str, list[int]] = {"modern": [], "legacy": [], "both": []}
+        for i, m, lg in zip(valid, modern, legacy, strict=True):
+            margin = ua_prefix_margin(m[0], lg[0])
+            groups["modern" if margin > hi else "legacy" if margin < lo else "both"].append(i)
+        out = [("", [], [])] * len(rows)
+        readers = {"modern": self._read_rows, "legacy": self.legacy._read_rows, "both": self._both}
+        for key, indices in groups.items():
+            if indices:
+                results = readers[key]([crops[i] for i in indices], [rows[i] for i in indices])
+                for i, result in zip(indices, results, strict=True):
+                    out[i] = result
+        return out
+
+    def _both(self, crops, rows):
+        """Read with both generation-specific networks and choose by prefix evidence."""
+        from .cnn import ensemble
+
+        valid = [row for row in rows if row is not None]
+        decisions = iter(
+            ua_prefix_margin(m[0], l[0])
+            for m, l in zip(
+                ensemble(self.net, valid),
+                ensemble(self.legacy.net, valid),
+                strict=True,
+            )
+        )
+        margins = [next(decisions) if row is not None else 0 for row in rows]
+        modern = self._read_rows(crops, rows)
+        older = self.legacy._read_rows(crops, rows)
+        return [
+            choose_ua_format(m, l, gap)
+            for m, l, gap in zip(modern, older, margins, strict=True)
+        ]
+
+    def _generic(self, crops):
+        """Glyph segmentation or a single fixed-size sequence network."""
+        cfg = self.net.cfg
+        alphabet = cfg["alphabet"]
         if cfg["decoder"] == "glyph":
             parts = [glyphs(im) for im in crops]
             flat = [tile for group in parts for tile in group]
