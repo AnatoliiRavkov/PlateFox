@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install --only-binary=:all: build pytest psutil
+      - run: python -m pip install build pytest psutil --only-binary=":all:"
       - run: python -m build
       - name: Install built wheel with binary dependencies
         run: python -c "import glob,subprocess,sys; subprocess.check_call([sys.executable,'-m','pip','install','--only-binary=:all:',glob.glob('dist/*.whl')[0]+'[opencv,video]'])"
@@ -39,6 +39,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install --only-binary=:all: ruff mypy numpy Pillow onnxruntime opencv-python-headless av
+      - run: python -m pip install ruff mypy numpy Pillow onnxruntime opencv-python-headless av --only-binary=":all:"
       - run: ruff check src tests
       - run: mypy src
+
