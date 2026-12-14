@@ -1,3 +1,6 @@
+# PlateFox 0.2.0
+Ukrainian hub weights released under CC BY 4.0 with attribution (ua-models-v1). ua-accurate caps compact-plate retries per frame (retry_views, default 600; None restores unbounded). New experimental options: low_light_retry for dim frames and ua_format_route for cheaper UA format selection, both off by default. Draft API stability policy in docs/api-stability.md. Accuracy figures still come from reused development data.
+
 # PlateFox 0.2.0rc1 (release candidate)
 Five pinned Ukrainian profiles, verified offline import, shared asset caching and Pillow image input.
 
