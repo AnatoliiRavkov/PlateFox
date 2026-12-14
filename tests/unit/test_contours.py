@@ -29,3 +29,14 @@ def test_blank_and_degenerate_fallback():
         270,
         70,
     )
+
+
+@pytest.mark.parametrize("padding", [0, 0.1])
+def test_local_warp_at_edge_matches_pillow(padding):
+    pytest.importorskip("cv2")
+    frame = np.random.default_rng(7).integers(0, 256, (72, 120, 3), dtype=np.uint8)
+    det = Detection(
+        (1, 3, 114, 65), 0.95, [(2.5, 6.2), (111.8, 3.2), (114.3, 59.7), (1.2, 64.8)]
+    )
+    rect = PlateRectifier(padding)
+    np.testing.assert_array_equal(rect.crop(frame, det), rect.crop(read(frame), det))
