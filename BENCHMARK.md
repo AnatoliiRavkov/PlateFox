@@ -480,3 +480,13 @@ python -m benchmarks.ua_compact --compact-ocr local/compact/experiment/ocr.json 
 |400|104/104 (208)|205|108.1/50.7/320.9|
 |250|102/103 (205)|202|96.1/50.2/264.4|
 29 local/ua development frames, profile ua-accurate, any exact 21/29 for every budget; median/P95/max ms unbounded 23.8/724.3/789, default 600 23.2/386.5/411, 400 25.3/309.2/311. The slow frames there are mostly formats outside the 22-character alphabet (older two-line, Cyrillic) where retries add time and sometimes a false reading. Trade-off: 3 fewer exact compact reads (212 to 209, 1.4 pp) for roughly half the worst-case latency. Both sets were used during development.
+### UA format selector with region-code priors, 2026-12-14
+benchmarks.ua_format_prior fits a 5-feature logistic selector (ensemble prefix margin, mean log-score difference, train frequency of the modern region prefix and of the UA-1995 region suffix, rejection difference) on validation caches only: benchmarks.ua_routing cache-val, 1914 modern AUTO.RIA val crops and 978 UA-1995 val crops. Region-code counts come from train labels (39994 modern, 52599 UA-1995). Held-out val halves: exact 1394 to 1405 and 1398 to 1407 of 1446, wrong 51 to 38 and 44 to 35. Weights then applied once, unchanged, to the reused test crops.
+End-to-end python -m benchmarks.ua_routing verify -3,2 (real PlateOCR path, 4144 test crops, CPU 2 threads):
+|path|format|exact|modern exact|legacy exact|wrong|median/P95 ms|
+|-|-|-|-|-|-|-|
+|previous rule|4071|3967 (95.73%)|1938/2056|2029/2088|166|18.91/58.85|
+|prior selector (default)|4098 (98.89%)|3995 (96.40%)|1975/2056|2020/2088|130|20.03/56.50|
+|prior + ua_format_route (-3, 2)|4093|3987|1966|2021|-|8.75/41.03|
+Modern crops no longer lose letter prefixes that look like digits (HO, II, CH read as 00, 17, 81); UA-1995 loses 9 exact. Rejections rise by 8. Applies only to profiles with both readers (ua-auto); ua_format_prior=False restores the previous rule. Test crops were reused for earlier development, so this is not an independent estimate.
+Detection side checked on val only: accepting sub-threshold boxes (0.15-0.4) when OCR confidence >= 0.95 would add 14 of 211 missed val plates for 1 false box; 100 of 148 weak true boxes are unreadable. Not implemented.

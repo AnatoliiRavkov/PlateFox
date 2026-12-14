@@ -222,3 +222,12 @@ Independent data: no open real UA set with text, boxes and night frames found (R
 docs/api-stability.md separates the stable API (17 core PlateRecognizer arguments, methods, result fields, profiles, CLI) from experimental research switches and lists 1.0 limitations; tests/unit/test_api_surface.py guards the stable part. Commons download stopped at 49 files on owner request (resumable). Profiling: ua-balanced is ONNX-bound (61%), ua-accurate tail (P95 767 ms, 8/29 frames) is Python/OpenCV retries; no INT8 or Rust work started. 117 passed, 12 skipped.
 ## ua-accurate retry budget, 2026-12-14
 Owner asked to cap ua-accurate retries. retry_views (default 'auto' = 600 views for ua-accurate, None = unbounded) skips whole retry steps once the per-frame budget is spent. Compact dev set exact 212 to 209, local/ua P95 724 to 387 ms and max 789 to 411 ms with 21/29 unchanged. 120 passed, 12 skipped.
+
+## PR #1 merged, 2026-12-14
+Owner approved merging without macOS-15 3.12/3.13 (GitHub arm64 runner capacity cancelled them repeatedly). Merge commit 85227fb on main. publish.yml dry run from main (publish=false): build success, publish skipped. Main CI 21/25, remaining macOS-15 jobs cancelled without runner. PyPI 0.2.0 not published.
+
+## PlateFox 0.2.0 released, 2026-12-14
+Owner approved. PR #2 (version bump, CHANGELOG) merged as 6b99aee; CI 24/25, macos-15 3.13 cancelled without runner. publish.yml from main with publish=true: build and publish success. PyPI platefox 0.2.0 wheel sha256 365406a5..., sdist 67c45e50...; clean venv install of platefox[opencv]==0.2.0, pip check clean, doctor ua-auto and default OK. Tag v0.2.0 and GitHub Release (Latest) carry the same files as PyPI. Without the opencv extra, UA profiles raise the documented ImportError.
+
+## UA format prior, 2026-12-14
+Owner asked to improve accuracy beyond the plan. Largest crop-level loss was modern plates read as UA-1995. New bundled selector (models/ua_format_prior.json) fitted on val, default for ua-auto: test full text 3967 to 3995/4144, format 4071 to 4098, wrong 166 to 130. OCR-gated weak detections measured on val (+14/211), not implemented. Remaining errors mostly need retraining (not started).

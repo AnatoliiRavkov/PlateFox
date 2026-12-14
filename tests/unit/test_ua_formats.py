@@ -49,3 +49,17 @@ def test_formats_reject_swapped_networks():
     cfg = {"decoder": "ua_cnn", "slots": "DDDDDLL"}
     with pytest.raises(ValueError, match="LLDDDDLL"):
         PlateOCR(SimpleNamespace(cfg=cfg), legacy=SimpleNamespace(cfg=cfg))
+
+
+def test_format_prior_prefers_common_region_codes():
+    from platefox.ocr import choose_ua_format, ua_format_prior, ua_modern_probability
+
+    prior = ua_format_prior()
+    modern = ("KA1234BC", [0.95] * 8, [])
+    legacy = ("41234BC", [0.95] * 7, [])
+    # Same confidences: the modern region code KA is common, legacy suffix BC is not.
+    assert ua_modern_probability(modern, legacy, 0.0, prior) > 0
+    assert choose_ua_format(modern, legacy, 0.0, prior)[0] == "KA1234BC"
+    legacy_plate = ("12345AE", [0.99] * 7, [])
+    doubtful = ("II2345AE", [0.6] * 8, [])
+    assert choose_ua_format(doubtful, legacy_plate, -4.0, prior)[0] == "12345AE"
