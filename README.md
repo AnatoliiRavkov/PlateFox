@@ -307,3 +307,4 @@ With ua-auto or ua_1995_manifest, PlateRecognizer(ua_format_route=(-3, 2)) picks
 See [Model Hub](docs/model-hub.md) for Ukrainian profile installation, verification and usage. The ua-* weights are CC BY 4.0 (code stays MIT), trained on the AUTO.RIA Numberplate datasets of ARS Online OU (CC BY 4.0); keep NOTICE.txt from the ua-models-v1 release when you redistribute them.
 
 API stability and 1.0 limitations: [docs/api-stability.md](docs/api-stability.md).
+ua-accurate now caps extra compact-plate retries at 600 network views per frame (retry_views='auto'). On reused development frames this cut P95 latency from 724 to 387 ms and cost 3 of 214 exact compact readings; pass retry_views=None for the previous unbounded behaviour.

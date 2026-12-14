@@ -468,3 +468,15 @@ benchmarks.live_soak and live_soak.cmd: bounded run (max 48 h) on PLATEFOX_SOAK_
 
 ### Per-frame CPU profile (INT8/native decision), 2026-12-14
 python -m benchmarks.profile_frames: 29 AUTO.RIA development frames from local/ua (24 one-line, 5 two-line), decoded once, warm, CPU, 2 intra-op threads, cProfile on. ua-balanced median/P95 15.1/23.1 ms; ONNX Runtime run is 61% of self time, cv2.resize 6%. ua-accurate median/P95 25.7/767.4 ms; 8 of 29 frames took 276-855 ms (both layouts). There ONNX Runtime is only 19% of self time; the rest is Python/OpenCV in the compact and field retries (resize 10%, warpAffine 10%, fields._layouts 9%). Conclusion: INT8 could only help ua-balanced, and the earlier local INT8 detector was slower on this CPU; the ua-accurate tail needs fewer or bounded retry views (or native code for fields/stacked), not quantization. Profiler overhead inflates absolute times; shares are indicative. Same reused development frames.
+### ua-accurate retry budget, 2026-12-14
+New retry_views caps extra field-network views per frame (recover_fields 34 per pose, three-row 45/135 per crop, zoom rows 144 per crop, two-row vote 45 per crop); a step that would overflow is skipped before its views are built. Deterministic, unlike a time limit. ua-accurate default "auto" = 600, chosen on even ua_compact frames (largest cut with at most one lost exact read); retry_views=None restores unbounded retries. Other profiles and explicit manifests stay unbounded.
+python -m benchmarks.ua_compact --compact-ocr local/compact/experiment/ocr.json --field-ocr local/compact/fields/ocr.json --field-candidates 6 --zoom-threshold .25 --three-row-retry [--retry-views N], 214 reused AUTO.RIA compact targets, exact even/odd, single exact, mean/median/P95 ms:
+|views|exact|single|ms|
+|-|-|-|-|
+|unbounded|106/106 (212)|209|114.8/50.9/332.9|
+|900|105/105 (210)|207|108.4/49.2/327.9|
+|750|105/104 (209)|206|109.8/50.7/315.7|
+|600|105/104 (209)|206|110.0/51.8/313.8|
+|400|104/104 (208)|205|108.1/50.7/320.9|
+|250|102/103 (205)|202|96.1/50.2/264.4|
+29 local/ua development frames, profile ua-accurate, any exact 21/29 for every budget; median/P95/max ms unbounded 23.8/724.3/789, default 600 23.2/386.5/411, 400 25.3/309.2/311. The slow frames there are mostly formats outside the 22-character alphabet (older two-line, Cyrillic) where retries add time and sometimes a false reading. Trade-off: 3 fewer exact compact reads (212 to 209, 1.4 pp) for roughly half the worst-case latency. Both sets were used during development.

@@ -38,7 +38,7 @@ development data: `ua_stacked, ua_cyrillic, recover, ua_standard, ua_sequence,
 ocr_manifest, secondary_ocr, refine_corners, multiscale, detector_manifest,
 adaptive_zoom, compact_ocr_manifest, zoom_threshold, compact_retry, fallback,
 fallback_threshold, field_ocr_manifest, field_candidates, three_row_retry,
-ua_1995_manifest, low_light_retry, ua_format_route, corner_model`, and
+ua_1995_manifest, low_light_retry, ua_format_route, retry_views, corner_model`, and
 `recognize_ua_word`. The matching CLI flags are experimental too.
 Proposal for 1.0: make them keyword-only and document each with its measured
 effect, or group them under one `options` object. Either way the stable

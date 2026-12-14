@@ -94,6 +94,29 @@ def _poses(frame, detector, limited=False, *, extra_only=False):
                 yield Detection(box, d.confidence, q.tolist())
 
 
+VARIANT_VIEWS = 34  # _variants: 17 warps x 2 layouts
+ZOOM_VIEWS = 144  # _zoom_rows: 2 x 6 x 3 x 4 per crop
+VOTE_VIEWS = 45  # _two_row_vote: 3 x 5 x 3 per crop
+
+
+def _row_views(wide):
+    return 135 if wide else 45  # _row_variants: 3 sources x transforms x 3 offsets
+
+
+def spend(reader, views):
+    """Charge retry views against the frame budget; False if the step would overflow it.
+
+    reader._retry_left is None when retries are unbounded (the default).
+    """
+    left = getattr(reader, "_retry_left", None)
+    if left is None:
+        return True
+    if views > left:
+        return False
+    reader._retry_left = left - views
+    return True
+
+
 def _variants(image):
     """Sample mild translations, scale, roll and horizontal slant."""
     import cv2
@@ -201,6 +224,8 @@ def recover_fields(reader, frame, output, start):
             _needs_retry(p) and iou(p.bbox, d.bbox) >= 0.5 for p in output
         ):
             continue
+        if not spend(reader, VARIANT_VIEWS):
+            break
         crop = reader.rectifier.crop(frame, d)
         image = crop.resize((240, 160))
         probs = [
@@ -338,7 +363,7 @@ def recover_three_rows(reader, frame, output, start, cached=None):
                 key=lambda d: -d.confidence,
             )
         group = [d for d in poses if iou(d.bbox, old.bbox) >= 0.4][:5]
-        if not group:
+        if not group or not spend(reader, len(group) * _row_views(aspect > 1.2)):
             continue
         crops = [reader.rectifier.crop(frame, d) for d in group]
         variants = [
@@ -355,6 +380,7 @@ def recover_three_rows(reader, frame, output, start, cached=None):
             and aspect <= 1.2
             and len(crops) >= 2
             and pooled.max(-1).mean() <= 0.94
+            and spend(reader, len(crops) * ZOOM_VIEWS)
         ):
             zoom = _zoom_rows(reader.field_net, crops)
             if zoom is not None and zoom.max(-1).mean() > pooled.max(-1).mean():
@@ -449,9 +475,11 @@ def _missing_rows(reader, frame, cached, start):
                 )
                 yield np.stack([o[0] for o in reader.field_net.run(rows)])
 
-        vote = _crop_vote(predictions(crops)) if anchor.confidence >= 0.4 else None
+        vote = None
+        if anchor.confidence >= 0.4 and spend(reader, len(crops) * _row_views(True)):
+            vote = _crop_vote(predictions(crops))
         if vote is None:
-            vote = _two_row_vote(reader.field_net, crops)
+            vote = _two_row_vote(reader.field_net, crops, lambda n: spend(reader, n))
         if vote is not None:
             break
     else:
@@ -488,12 +516,14 @@ def _missing_rows(reader, frame, cached, start):
     )
 
 
-def _two_row_vote(net, crops):
+def _two_row_vote(net, crops, budget=lambda views: True):
     """Require a high-confidence anchor reading repeated on another crop."""
     import cv2
 
     best = None
     for crop in crops[:5]:
+        if not budget(VOTE_VIEWS):
+            return None
         image = np.asarray(crop.resize((240, 160)))
         rows = []
         for angle in (-8, 0, 8):

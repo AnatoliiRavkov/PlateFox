@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--three-row-retry", action="store_true")
     parser.add_argument("--field-candidates", type=int)
     parser.add_argument("--zoom-threshold", type=float, default=0.1)
+    parser.add_argument("--retry-views", type=int, help="Per-frame cap on extra field views")
     args = parser.parse_args()
     counts = np.zeros((2, 3), dtype=int)
     times = []
@@ -30,6 +31,7 @@ def main():
         field_candidates=args.field_candidates,
         zoom_threshold=args.zoom_threshold,
         recover=args.recover,
+        retry_views=args.retry_views,
         adaptive_zoom=True,
         offline=True,
         preprocessing="opencv",

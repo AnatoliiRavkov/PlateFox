@@ -34,7 +34,8 @@ class PlateRecognizer:
                  field_ocr_manifest: str | Path | None=None,
                  field_candidates: int | None=None, three_row_retry: bool=False,
                  ua_1995_manifest: str | Path | None=None, low_light_retry: bool=False,
-                 ua_format_route: tuple[float, float] | None=None):
+                 ua_format_route: tuple[float, float] | None=None,
+                 retry_views: int | str | None="auto"):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         if isinstance(model,str) and model in PROFILES:
@@ -57,9 +58,17 @@ class PlateRecognizer:
                 adaptive_zoom=three_row_retry=True
                 field_candidates=6 if field_candidates is None else field_candidates
                 zoom_threshold=.25 if zoom_threshold==.1 else zoom_threshold
+                # Selected on even ua_compact frames: caps the slow tail of field retries.
+                retry_views=600 if retry_views=="auto" else retry_views
         if three_row_retry and field_ocr_manifest is None:
             raise ValueError("three_row_retry requires field_ocr_manifest")
         self.three_row_retry = three_row_retry
+        if retry_views == "auto":
+            retry_views = None
+        if retry_views is not None and (not isinstance(retry_views, int) or retry_views < 0):
+            raise ValueError("retry_views must be a non-negative integer or None")
+        self.retry_views = retry_views
+        self._retry_left: int | None = None
         if field_candidates is not None and (not isinstance(field_candidates,int) or field_candidates < 1):
             raise ValueError("field_candidates must be a positive integer")
         self.field_candidates = field_candidates
@@ -320,9 +329,14 @@ class PlateRecognizer:
         if self.field_net is not None:
             from .fields import recover_fields, recover_three_rows
             for frame, output in zip(frames, results, strict=True):
-                cached = recover_fields(self, frame, output, start)
-                if self.three_row_retry:
-                    recover_three_rows(self, frame, output, start, cached)
+                # Per-frame cap on extra field-network views; None keeps retries unbounded.
+                self._retry_left = self.retry_views
+                try:
+                    cached = recover_fields(self, frame, output, start)
+                    if self.three_row_retry:
+                        recover_three_rows(self, frame, output, start, cached)
+                finally:
+                    self._retry_left = None
         if self.fallback is not None:
             self._fallback_batch(images, results, start)
         return results
