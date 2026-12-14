@@ -1,3 +1,6 @@
+# PlateFox 0.2.1
+ua-auto chooses between modern and UA-1995 readings with a bundled selector that weighs region-code frequency (ua_format_prior, default on): full text on reused AUTO.RIA test crops 95.73% to 96.40%. Close-up photos where the plate fills the frame are read as one crop when nothing is detected (closeup_ocr, default on). Experiment records for OCR fine-tuning that did not improve accuracy.
+
 # PlateFox 0.2.0
 Ukrainian hub weights released under CC BY 4.0 with attribution (ua-models-v1). ua-accurate caps compact-plate retries per frame (retry_views, default 600; None restores unbounded). New experimental options: low_light_retry for dim frames and ua_format_route for cheaper UA format selection, both off by default. Draft API stability policy in docs/api-stability.md. Accuracy figures still come from reused development data.
 
