@@ -113,7 +113,6 @@ class PlateOCR:
                 or network.cfg.get("slots") != "LLDDDDLL"
                 or legacy.cfg.get("slots") != "DDDDDLL"
                 or network.cfg.get("size") != legacy.cfg.get("size")
-                or network.cfg.get("alphabet") != legacy.cfg.get("alphabet")
             ):
                 raise ValueError("UA auto format requires LLDDDDLL and DDDDDLL CNNs")
             self.legacy = PlateOCR(legacy)

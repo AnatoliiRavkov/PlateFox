@@ -312,3 +312,5 @@ ua-auto chooses between modern and UA-1995 readings with a small bundled selecto
 Close-up photos where the plate fills the whole image are now read: if nothing is detected and the image has plate proportions (width 2.5 to 7 times height), it is read as one plate crop and accepted at recognition confidence 0.9 or higher (closeup_ocr=True; pass False to disable).
 
 Experimental, off by default: weak_box_ocr=0.95 also keeps a box the detector scored just below its threshold (0.3 to 0.4) when OCR reads it with at least that confidence and it does not overlap another box. It finds slightly more plates, but on a small set of road frames most of the added texts were wrong.
+
+Small plates in wide frames (dashcams, road cameras): tile_size=720 with tile_roi=(0, 0.28, 1, 0.94) searches the whole frame once and adds overlapping tiles only inside that area, given as left, top, right, bottom fractions of the frame. Set the area for your own camera. It is slower than a single pass and finds more plates, but small plates are also misread more often.
