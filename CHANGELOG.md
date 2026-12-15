@@ -1,3 +1,6 @@
+# Unreleased
+Ukrainian profiles keep sub-threshold detector boxes (score 0.3-0.4) that OCR reads with confidence >= 0.95 (weak_box_ocr, default 0.95 for UA profiles): val detection frames 766 to 780 of 1501 plates for ua-balanced, 1018 to 1027 for ua-accurate, one extra false box each.
+
 # PlateFox 0.2.1
 ua-auto chooses between modern and UA-1995 readings with a bundled selector that weighs region-code frequency (ua_format_prior, default on): full text on reused AUTO.RIA test crops 95.73% to 96.40%. Close-up photos where the plate fills the frame are read as one crop when nothing is detected (closeup_ocr, default on). Experiment records for OCR fine-tuning that did not improve accuracy.
 

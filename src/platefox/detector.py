@@ -142,11 +142,14 @@ class PlateDetector:
         if tile_size is not None and tile_size<32:
             raise ValueError("Tile size too small")
 
-    def detect_zoom(self, images):
-        """Recheck at most one weak narrow proposal per frame at double scale."""
+    def detect_zoom(self, images, weak=None):
+        """Recheck at most one weak narrow proposal per frame at double scale.
+
+        ``weak``, if a list, receives per frame the coarse proposals below the threshold.
+        """
         if self.tile or self.net.cfg["decoder"] == "region" or self.threshold <= self.zoom_threshold:
             return self.detect_batch(images)
-        groups, candidates = self._zoom_candidates(images)
+        groups, candidates = self._zoom_candidates(images, coarse_out=weak)
         return self._merge_zoom(groups, candidates, .70, self.threshold)
 
     def detect_low_light(self, images, limit=100., floor=.05):
@@ -200,8 +203,10 @@ class PlateDetector:
             for group, extra in zip(groups, candidates, strict=True)
         ]
 
-    def _zoom_candidates(self, images, proposal_scores=None):
+    def _zoom_candidates(self, images, proposal_scores=None, coarse_out=None):
         coarse = PlateDetector(self.net, self.zoom_threshold, self.iou).detect_batch(images)
+        if coarse_out is not None:
+            coarse_out[:] = [[d for d in group if d.confidence < self.threshold] for group in coarse]
         candidates = [[] for _ in images]
         groups = [[d for d in group if d.confidence >= self.threshold] for group in coarse]
         crops, offsets = [], []
