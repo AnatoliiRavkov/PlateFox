@@ -37,6 +37,6 @@ def test_weak_box_ocr_validates_range():
             PlateRecognizer(weak_box_ocr=value)
 
 
-def test_weak_box_ocr_auto_is_off_outside_ua_profiles():
+def test_weak_box_ocr_is_off_by_default():
     with PlateRecognizer() as reader:
         assert reader.weak_box_ocr is None

@@ -40,7 +40,7 @@ class PlateRecognizer:
                  retry_views: int | str | None="auto",
                  ua_format_prior: bool=True,
                  closeup_ocr: bool=True,
-                 weak_box_ocr: float | str | None="auto"):
+                 weak_box_ocr: float | None=None):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         if isinstance(model,str) and model in PROFILES:
@@ -55,8 +55,6 @@ class PlateRecognizer:
             detector_manifest=assets["detector"]
             ocr_manifest=assets.get("modern") or assets["legacy"]
             preprocessing="opencv"
-            # Selected on val detection frames: +14/1501 plates, +1 false box (ua-balanced).
-            weak_box_ocr=.95 if weak_box_ocr=="auto" else weak_box_ocr
             if model=="ua-auto":
                 ua_1995_manifest=assets["legacy"]
             if model=="ua-accurate":
@@ -76,8 +74,6 @@ class PlateRecognizer:
             raise ValueError("retry_views must be a non-negative integer or None")
         self.retry_views = retry_views
         self.closeup_ocr = closeup_ocr
-        if weak_box_ocr == "auto":
-            weak_box_ocr = None
         if weak_box_ocr is not None and (isinstance(weak_box_ocr, str) or not 0 < weak_box_ocr <= 1):
             raise ValueError("weak_box_ocr must be in (0, 1] or None")
         self.weak_box_ocr = weak_box_ocr

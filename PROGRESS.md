@@ -248,6 +248,6 @@ Empty frames shaped like a plate are read whole (closeup_ocr=True). Val crops 0 
 Owner approved. PR #6 merged as 2051397 (CI 23/25, two macos-15 jobs cancelled without runner). publish.yml build and publish success. PyPI files match GitHub Release v0.2.1 (Latest). Clean venv platefox[opencv]==0.2.1: pip check clean, doctor OK, close-up PNG read as AA0040EA.
 
 ## Weak boxes with confident OCR, 2026-12-15
-Done: weak_box_ocr (default 0.95 for UA profiles) keeps detector boxes scored 0.3-0.4 when OCR confidence >= 0.95; benchmarks/weak_boxes.py; tests/unit/test_weak_boxes.py; docs in 3 languages, CHANGELOG Unreleased.
+Done: weak_box_ocr (experimental, off by default after a road-frame check) keeps detector boxes scored 0.3-0.4 when OCR confidence >= 0.95; benchmarks/weak_boxes.py; tests/unit/test_weak_boxes.py; docs in 3 languages, CHANGELOG Unreleased.
 Measured: val ua-balanced 766 -> 780/1501, ua-accurate 1018 -> 1027, +1 false box each; WOG once 32 -> 33 and 34 -> 35, no false boxes. Details in BENCHMARK.md.
 Planned: PR to main; no release without owner decision.
