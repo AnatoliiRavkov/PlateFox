@@ -1,6 +1,10 @@
 # Unreleased
 New experimental option weak_box_ocr (off by default) keeps sub-threshold detector boxes (score 0.3-0.4) that OCR reads confidently. At 0.95 it found 14 more of 1501 plates on val, but on a small set of hand-labeled road frames it added 1 correct and 3 wrong texts.
 
+New option tile_roi limits tile_size tiles to a part of the frame and adds one whole-frame pass. Without it tile_size works as before.
+
+The UA-1995, compact and field readers no longer have to share the primary OCR alphabet. Each one decodes with its own.
+
 # PlateFox 0.2.1
 ua-auto chooses between modern and UA-1995 readings with a bundled selector that weighs region-code frequency (ua_format_prior, default on): full text on reused AUTO.RIA test crops 95.73% to 96.40%. Close-up photos where the plate fills the frame are read as one crop when nothing is detected (closeup_ocr, default on). Experiment records for OCR fine-tuning that did not improve accuracy.
 

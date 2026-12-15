@@ -63,3 +63,17 @@ def test_format_prior_prefers_common_region_codes():
     legacy_plate = ("12345AE", [0.99] * 7, [])
     doubtful = ("II2345AE", [0.6] * 8, [])
     assert choose_ua_format(doubtful, legacy_plate, -4.0, prior)[0] == "12345AE"
+
+def test_formats_may_use_different_alphabets():
+    class Net:
+        def __init__(self, slots, alphabet):
+            self.cfg = {"decoder": "ua_cnn", "size": [128, 24], "slots": slots, "alphabet": alphabet}
+
+        def run(self, rows):
+            count = len(self.cfg["alphabet"])
+            return [[np.eye(count)[[count - 1] * len(self.cfg["slots"])]] for _ in rows]
+
+    ocr = PlateOCR(Net("LLDDDDLL", "AB12Y"), legacy=Net("DDDDDLL", "AB12"))
+    rows = [np.zeros((1, 24, 128), np.float32)]
+    assert ocr._read_rows(["crop"], rows)[0][0] == "Y" * 8
+    assert ocr.legacy._read_rows(["crop"], rows)[0][0] == "2" * 7

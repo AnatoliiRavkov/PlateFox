@@ -40,7 +40,8 @@ class PlateRecognizer:
                  retry_views: int | str | None="auto",
                  ua_format_prior: bool=True,
                  closeup_ocr: bool=True,
-                 weak_box_ocr: float | None=None):
+                 weak_box_ocr: float | None=None,
+                 tile_roi: tuple[float, float, float, float] | None=None):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         if isinstance(model,str) and model in PROFILES:
@@ -117,7 +118,7 @@ class PlateRecognizer:
             paths = [paths[0],BUILTIN/("ua_sequence.json" if ua_sequence else "ua_standard.json")]
         detector, ocr = [Network(path,manager,device,intra_op_num_threads,inter_op_num_threads)
                          for path in paths]
-        self.detector = PlateDetector(detector,detection_threshold,iou_threshold,tile_size,zoom_threshold)
+        self.detector = PlateDetector(detector,detection_threshold,iou_threshold,tile_size,zoom_threshold,tile_roi)
         if preprocessing not in ("opencv", "pillow"):
             raise ValueError("Expected preprocessing='pillow' or 'opencv'")
         cfg = detector.cfg
@@ -134,7 +135,7 @@ class PlateRecognizer:
                               intra_op_num_threads, inter_op_num_threads)
             if ocr.cfg["decoder"] != "ua_cnn" or any(
                 compact.cfg.get(k) != ocr.cfg.get(k)
-                for k in ("decoder", "alphabet", "size", "slots", "preprocessing")
+                for k in ("decoder", "size", "slots", "preprocessing")  # each reader decodes its own alphabet
             ):
                 raise ValueError("Compact OCR requires compatible UA CNN manifests")
             self.compact_net = compact
@@ -208,7 +209,7 @@ class PlateRecognizer:
             groups = det.detect_low_light(frames)
         elif weak is not None and detector is None and det.threshold > WEAK_FLOOR:
             # One pass at the floor: NMS keeps stronger boxes, so the strong set is unchanged.
-            found = PlateDetector(det.net,WEAK_FLOOR,det.iou,det.tile,det.zoom_threshold).detect_batch(frames)
+            found = PlateDetector(det.net,WEAK_FLOOR,det.iou,det.tile,det.zoom_threshold,det.roi).detect_batch(frames)
             groups = [[d for d in g if d.confidence >= det.threshold] for g in found]
             weak[:] = [[d for d in g if d.confidence < det.threshold] for g in found]
         else:
