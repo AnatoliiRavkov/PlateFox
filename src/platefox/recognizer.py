@@ -15,6 +15,8 @@ from .runtime import Network
 from .types import Detection, PlateResult
 from .validator import PlateValidator
 
+# Lowest detector score a weak_box_ocr proposal may have; readable weak val boxes all scored >= 0.3.
+WEAK_FLOOR = .3
 
 class PlateRecognizer:
     """Offline ANPR pipeline. Default profile is the synthetic baseline."""
@@ -37,7 +39,8 @@ class PlateRecognizer:
                  ua_format_route: tuple[float, float] | None=None,
                  retry_views: int | str | None="auto",
                  ua_format_prior: bool=True,
-                 closeup_ocr: bool=True):
+                 closeup_ocr: bool=True,
+                 weak_box_ocr: float | None=None):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         if isinstance(model,str) and model in PROFILES:
@@ -71,6 +74,9 @@ class PlateRecognizer:
             raise ValueError("retry_views must be a non-negative integer or None")
         self.retry_views = retry_views
         self.closeup_ocr = closeup_ocr
+        if weak_box_ocr is not None and (isinstance(weak_box_ocr, str) or not 0 < weak_box_ocr <= 1):
+            raise ValueError("weak_box_ocr must be in (0, 1] or None")
+        self.weak_box_ocr = weak_box_ocr
         self._retry_left: int | None = None
         if field_candidates is not None and (not isinstance(field_candidates,int) or field_candidates < 1):
             raise ValueError("field_candidates must be a positive integer")
@@ -186,15 +192,27 @@ class PlateRecognizer:
         self._check()
         return self._detect([read_bgr(image) if self.fast else read(image)])[0]
 
-    def _detect(self,frames,detector=None):
+    def _detect(self,frames,detector=None,weak=None):
+        """``weak``, if a list, receives sub-threshold proposals (score >= WEAK_FLOOR) per frame."""
+        det = self.detector
+        if weak is not None:
+            weak[:] = [[] for _ in frames]
         if self.adaptive_zoom and detector is None:
-            groups = self.detector.detect_zoom(frames)
+            coarse = [] if weak is not None and det.zoom_threshold <= WEAK_FLOOR else None
+            groups = det.detect_zoom(frames, coarse)
+            if coarse:
+                weak[:] = [[d for d in g if d.confidence >= WEAK_FLOOR] for g in coarse]
             if self.low_light_retry:
-                groups = self.detector.retry_low_light(frames, groups)
+                groups = det.retry_low_light(frames, groups)
         elif self.low_light_retry and detector is None:
-            groups = self.detector.detect_low_light(frames)
+            groups = det.detect_low_light(frames)
+        elif weak is not None and detector is None and det.threshold > WEAK_FLOOR:
+            # One pass at the floor: NMS keeps stronger boxes, so the strong set is unchanged.
+            found = PlateDetector(det.net,WEAK_FLOOR,det.iou,det.tile,det.zoom_threshold).detect_batch(frames)
+            groups = [[d for d in g if d.confidence >= det.threshold] for g in found]
+            weak[:] = [[d for d in g if d.confidence < det.threshold] for g in found]
         else:
-            groups = (detector or self.detector).detect_batch(frames)
+            groups = (detector or det).detect_batch(frames)
         if self.multiscale and detector is None:
             from .detector import nms
             det = self.detector
@@ -307,7 +325,8 @@ class PlateRecognizer:
         start = perf_counter()
         frames = [read_bgr(im) if self.fast else read(im) for im in images]
         from .preprocessing import recover_frame
-        groups = self._detect(frames)
+        weak: list | None = [] if self.weak_box_ocr is not None else None
+        groups = self._detect(frames, weak=weak)
         results = self._predict(frames,groups,start)
         for i,frame in enumerate(frames):
             if results[i] or not self.recover:
@@ -340,11 +359,28 @@ class PlateRecognizer:
                         recover_three_rows(self, frame, output, start, cached)
                 finally:
                     self._retry_left = None
+        if weak:
+            self._weak_boxes(frames, groups, weak, results, start)
         if self.closeup_ocr:
             self._closeup(frames, results, start)
         if self.fallback is not None:
             self._fallback_batch(images, results, start)
         return results
+
+    def _weak_boxes(self, frames, groups, weak, results, start):
+        """Keep a sub-threshold box only if OCR reads it with weak_box_ocr confidence."""
+        from .detector import iou
+
+        keep = max(self.weak_box_ocr, self.threshold)
+        tasks = [[d for d in candidates
+                  if all(iou(d.bbox, s.bbox) < .3 for s in [*groups[i], *results[i]])]
+                 for i, candidates in enumerate(weak)]
+        indices = [i for i, t in enumerate(tasks) if t]
+        if not indices:
+            return
+        found = self._predict([frames[i] for i in indices], [tasks[i] for i in indices], start)
+        for i, group in zip(indices, found, strict=True):
+            results[i].extend(p for p in group if p.recognition_confidence >= keep)
 
     def _closeup(self, frames, results, start):
         """Read an empty, plate-shaped frame as one crop: the plate fills the photo."""
