@@ -21,7 +21,7 @@ WEAK_FLOOR = .3
 class PlateRecognizer:
     """Offline ANPR pipeline. Default profile is the synthetic baseline."""
     def __init__(self, device="auto", country="auto", model="synthetic",
-                 detection_threshold=.4, recognition_threshold=.7, iou_threshold=.45,
+                 detection_threshold=.4, recognition_threshold: float | None=None, iou_threshold=.45,
                  padding=0., tile_size=None, validate=True, return_crop=False,
                  retry=False, model_dir=None, offline=False, auto_download=False,
                  intra_op_num_threads=1, inter_op_num_threads=1, countries_dir=None,
@@ -54,10 +54,15 @@ class PlateRecognizer:
                 raise ImportError("Install platefox[opencv] for Ukrainian profiles") from exc
             assets=manager.install_profile(model)
             detector_manifest=assets["detector"]
-            ocr_manifest=assets.get("modern") or assets["legacy"]
+            ocr_manifest=assets.get("modern") or assets.get("road") or assets["legacy"]
             preprocessing="opencv"
             if model=="ua-auto":
                 ua_1995_manifest=assets["legacy"]
+            if model=="ua-dashcam":
+                # Selected on dashcam dev trips (BENCHMARK.md). tile_roi=(0, 0, 1, 1) tiles the whole frame.
+                tile_size=720 if tile_size is None else tile_size
+                tile_roi=(0,.28,1,.94) if tile_roi is None else tile_roi
+                recognition_threshold=.98 if recognition_threshold is None else recognition_threshold
             if model=="ua-accurate":
                 compact_ocr_manifest=assets["compact"]
                 field_ocr_manifest=assets["fields"]
@@ -66,6 +71,7 @@ class PlateRecognizer:
                 zoom_threshold=.25 if zoom_threshold==.1 else zoom_threshold
                 # Selected on even ua_compact frames: caps the slow tail of field retries.
                 retry_views=600 if retry_views=="auto" else retry_views
+        recognition_threshold = .7 if recognition_threshold is None else recognition_threshold
         if three_row_retry and field_ocr_manifest is None:
             raise ValueError("three_row_retry requires field_ocr_manifest")
         self.three_row_retry = three_row_retry

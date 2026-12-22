@@ -51,6 +51,36 @@ def prepare(license_id):
     (target / "NOTICE.txt").write_bytes(notice(configs, license_id).encode())
 
 
+def add_model(role, location, tag, license_id="LicenseRef-Pending", note=""):
+    """Pin one more model in the catalog; with the pending license downloads stay blocked."""
+    manifest = Path(location)
+    cfg = json.loads(manifest.read_text(encoding="utf8"))
+    src = manifest.parent / cfg["file"]
+    if src.suffix != ".onnx" or hashlib.sha256(src.read_bytes()).hexdigest() != cfg["sha256"]:
+        raise ValueError(f"Invalid {role} weights")
+    name = f"platefox-ua-{role}-v1.onnx"
+    target = Path("local") / tag
+    target.mkdir(exist_ok=True)
+    shutil.copyfile(src, target / name)
+    cfg.update(
+        file=name, version="1", training_source=cfg["source"], license=license_id,
+        bytes=src.stat().st_size,
+        source=f"https://github.com/AnatoliiRavkov/PlateFox/releases/download/{tag}/{name}",
+    )
+    hub = Path("src/platefox/ua-hub.json")
+    configs = json.loads(hub.read_text(encoding="utf8"))
+    if note:
+        cfg["dataset"] = cfg["dataset"].replace("Filtered, rectified and used for fine tuning.", note)
+    configs[role] = cfg
+    if license_id != "LicenseRef-Pending":
+        text = notice({role: cfg}, license_id, tag).replace(
+            "Training data (all", f"This file was trained only on: {cfg['dataset']}\n"
+            "Other PlateFox weights, such as the detector in ua-models-v1, use the sources below.\n\n"
+            "Training data (all")
+        (target / "NOTICE.txt").write_bytes(text.encode())
+    hub.write_bytes((json.dumps(configs, indent=2, sort_keys=True) + "\n").encode())
+
+
 SOURCES = """\
 Training data (all CC BY 4.0, https://creativecommons.org/licenses/by/4.0/):
 
@@ -70,10 +100,10 @@ neural networks. No images or labels are included in these files.
 """
 
 
-def notice(configs, license_id):
+def notice(configs, license_id, tag="ua-models-v1"):
     """Attribution and change notice shipped next to the released weights."""
     lines = [
-        "PlateFox Ukrainian model weights, release ua-models-v1",
+        f"PlateFox Ukrainian model weights, release {tag}",
         "",
         f"Weights license: {license_id}. Copyright 2026 PlateFox contributors.",
         "https://creativecommons.org/licenses/by/4.0/ . When you redistribute these",
@@ -91,5 +121,14 @@ def notice(configs, license_id):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--license", required=True)
-    prepare(parser.parse_args().license)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--license", help="Rebuild the published catalog (drops pending models)")
+    action.add_argument("--add", nargs=3, metavar=("ROLE", "MANIFEST", "TAG"),
+                        help="Add one model in a new release tag; unpublished unless --add-license")
+    parser.add_argument("--add-license", default="LicenseRef-Pending")
+    parser.add_argument("--note", default="", help="Replaces the fine-tuning remark in the dataset text")
+    args = parser.parse_args()
+    if args.add:
+        add_model(*args.add, args.add_license, args.note)
+    else:
+        prepare(args.license)

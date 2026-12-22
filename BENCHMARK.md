@@ -511,3 +511,16 @@ benchmarks.weak_boxes: detection-v2 frames (512 px gray, IoU >= 0.5 to labeled b
 |ua-balanced|test_wog (156 frames, 157 plates, once)|32|33|0/0|-|15.5/26.3|17.9/31.2|
 |ua-accurate|test_wog (once)|34|35|0/0|-|167.4/370.1|162.3/357.4|
 Here a hit needs a returned plate (detection + accepted OCR), so counts are below the detection-only figures. ua-accurate latency on these frames varied by up to 20% between identical runs; the added OCR costs roughly 5-20% there and is within noise for ua-balanced. Hits here count boxes, not text. On 120 hand-labeled road frames (63 readable plates) weak_box_ocr=0.95 added 1 correct and 3 wrong texts, so it is off by default. val was used for selection and WOG was used earlier; neither is an independent estimate. No night text labels.
+
+## ua-dashcam profile and ua-models-v2 OCR, 2026-12-22
+Owner's dashcam (one camera, 1080p), owner-labeled frames, IoU >= 0.3, CPU 2 threads. Profile ua-dashcam: ua-models-v1 detector, ua-models-v2 OCR (training/train_cnn_big.py, about 73M multiply-adds, 128x24 input), tile_size=720, tile_roi=(0, .28, 1, .94), recognition_threshold=0.98. Tiles, area and threshold were chosen on 63 readable plates of the tuning trips: 44 exact, 6 wrong there.
+Fresh trips, labeled after the choice and scored once (120 frames, 69 readable plates, 30 at night, no frame or plate text shared with the tuning trips):
+
+| Configuration | Plate box found | Exact | Night exact (of 30) | Wrong | ms median / P95 |
+|-|-|-|-|-|-|
+| ua-dashcam | 63 | 48 | 20 | 3 | 61 / 106 |
+| previous OCR (not released), same tiles, 0.93 | 63 | 39 | 16 | 12 | 58 / 103 |
+| ua-balanced | 31 | 18 | 4 | 11 | 14 / 33 |
+| ua-accurate | 35 | 21 | 6 | 12 | 146 / 274 |
+
+Reused AUTO.RIA single-line test crops, ua-models-v2 OCR: 2025/2056 modern plates with the old letters, 385/397 with D F G L Y Z. Limits: one camera; half of the frames were picked where a detector suspected a plate; labels were not double-checked; the fresh set is now used. Scripts: benchmarks/dashcam_score.py (data stays local).

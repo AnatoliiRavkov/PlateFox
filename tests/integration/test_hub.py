@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,18 @@ def test_profiles_offline(tmp_path, monkeypatch):
     )
     manager = ModelManager(tmp_path, offline=True)
     for name in PROFILES:
-        paths = manager.install_profile(name, SOURCE)
+        source = SOURCE
+        files = [c["file"] for c in catalog(name).values()]
+        if not all((SOURCE / f).exists() for f in files):
+            # Profiles that mix releases: gather their files from all local release folders.
+            source = tmp_path / "mixed"
+            source.mkdir(exist_ok=True)
+            for f in files:
+                found = [p for p in SOURCE.parent.glob("ua-models-v*/" + f)]
+                if not found:
+                    pytest.skip("Local exports of every release required")
+                shutil.copyfile(found[0], source / f)
+        paths = manager.install_profile(name, source)
         assert set(paths) == set(PROFILES[name])
         with PlateRecognizer(
             model=name, offline=True, model_dir=tmp_path, device="cpu"

@@ -1,7 +1,7 @@
-"""Check the public ua-models-v1 release from an empty cache.
+"""Check the public ua-models releases from an empty cache.
 
 python -m benchmarks.hub_release_check            # real HTTPS downloads
-python -m benchmarks.hub_release_check --mirror local/ua-models-v1   # dry run
+python -m benchmarks.hub_release_check --mirror local/ua-models-v1 local/ua-models-v2   # dry run
 
 Steps: install every UA profile into a new temporary directory, compare SHA256
 pins, check that profiles share one file per hash, corrupt one file and repair it
@@ -18,15 +18,19 @@ from urllib.request import Request
 import numpy as np
 
 from platefox import PlateRecognizer, model_manager
-from platefox.hub import PROFILES, catalog
+from platefox.hub import PROFILES as ALL_PROFILES
+from platefox.hub import catalog
 from platefox.model_manager import ModelManager
 
-RELEASE = "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v1/"
+PROFILES = [n for n in ALL_PROFILES  # only published weights
+            if all(c["license"] != "LicenseRef-Pending" for c in catalog(n).values())]
+RELEASES = ["https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v1/",
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v2/"]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mirror", type=Path, help="serve assets from a local folder")
+    parser.add_argument("--mirror", type=Path, nargs="+", help="serve assets from local folders")
     args = parser.parse_args()
     calls = []
     real = model_manager.urlopen
@@ -34,7 +38,8 @@ def main():
     def opener(url, *a, **kw):
         calls.append(url.rsplit("/", 1)[-1])
         if args.mirror is not None:
-            return io.BytesIO((args.mirror / url.rsplit("/", 1)[-1]).read_bytes())
+            name = url.rsplit("/", 1)[-1]
+            return io.BytesIO(next(d / name for d in args.mirror if (d / name).is_file()).read_bytes())
         return real(url, *a, **kw)
 
     model_manager.urlopen = opener
@@ -68,9 +73,11 @@ def main():
                 r.recognize(frame)
         report["offline_profiles_ok"] = len(PROFILES)
     if args.mirror is None:
-        req = Request(RELEASE + "NOTICE.txt", method="HEAD")
-        with real(req, timeout=30) as response:
-            report["notice_status"] = response.status
+        statuses = []
+        for release in RELEASES:
+            with real(Request(release + "NOTICE.txt", method="HEAD"), timeout=30) as response:
+                statuses.append(response.status)
+        report["notice_status"] = statuses
     print(json.dumps(report))
     ok = (report["sha256_ok"] and report["repair_ok"] and report["repair_downloads"] == 1
           and report["downloads"] == report["unique_pins"] == report["files_in_cache"])
