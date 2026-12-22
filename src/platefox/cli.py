@@ -88,7 +88,9 @@ def main(argv=None):
         if a.action=="list":
             print("synthetic (bundled), nano, balanced, accurate (external)")
             for name in PROFILES:
-                print(name, sum(c["bytes"] for c in catalog(name).values()), "bytes")
+                parts = catalog(name).values()
+                pending = any(c["license"]=="LicenseRef-Pending" for c in parts)
+                print(name, sum(c["bytes"] for c in parts), "bytes", *["(weights not published)"]*pending)
             return
         if a.action=="clear" and a.profile=="synthetic":
             parser.error("Bundled assets are read-only. Specify a cached profile.")

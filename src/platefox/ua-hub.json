@@ -182,5 +182,40 @@
     "training_source": "training/train_cnn.py",
     "version": "1",
     "views": 5
+  },
+  "road": {
+    "alphabet": "ABCEHIKMOPTX0123456789DFGLYZ",
+    "best_epoch": 13,
+    "bytes": 4782859,
+    "cache_sha256": "97b9276128b89263250450cf636a7ab52223d1e407823866aeed93e1a11f7dc7",
+    "color": "GRAY",
+    "dataset": "AUTO.RIA Numberplate OCR UA Dataset, Copyright 2018-2025 ARS Online OU. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Filtered and rectified; network trained from random initialization with synthetic blur, glare, noise and slant. https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip",
+    "decoder": "ua_cnn",
+    "file": "platefox-ua-road-v1.onnx",
+    "format": "probabilities",
+    "input": "image",
+    "layout": "NCHW",
+    "license": "CC-BY-4.0",
+    "outputs": [
+      "prob"
+    ],
+    "perspective_retry": true,
+    "pilot": false,
+    "preprocessing": "sequence_tensor",
+    "scale": 0.00392156862745098,
+    "schema": 1,
+    "seed": 2026,
+    "selection_views": 5,
+    "sha256": "db6531a4e20a18a5ac64cc52f2b8fe5ba0fd25a380340b92f9bc044dd85a9f3c",
+    "size": [
+      128,
+      24
+    ],
+    "slots": "LLDDDDLL",
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v2/platefox-ua-road-v1.onnx",
+    "train_count": 80660,
+    "training_source": "training/train_cnn_big.py",
+    "version": "1",
+    "views": 5
   }
 }

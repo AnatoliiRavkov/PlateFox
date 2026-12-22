@@ -9,6 +9,7 @@ PROFILES = {
     "ua-accurate": ("detector", "modern", "compact", "fields"),
     "ua-auto": ("detector", "modern", "legacy"),
     "ua-1995": ("detector", "legacy"),
+    "ua-dashcam": ("detector", "road"),
 }
 
 
