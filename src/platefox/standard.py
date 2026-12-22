@@ -48,7 +48,8 @@ def rectify(crop):
             return cv2.warpPerspective(
                 gray, cv2.getPerspectiveTransform(corners, dst), (384, 88)
             )
-    return cv2.resize(gray, (384, 88)) if w > 3 * h else None
+    # A plate seen from the side is foreshortened: 2.3 still excludes two-row plates.
+    return cv2.resize(gray, (384, 88)) if w > 2.3 * h else None
 
 
 def sequence_tensor(crop):

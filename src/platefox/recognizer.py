@@ -44,6 +44,7 @@ class PlateRecognizer:
                  tile_roi: tuple[float, float, float, float] | None=None):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
+        self._margin_retry = False
         if isinstance(model,str) and model in PROFILES:
             if any((ua_standard,ua_sequence,ocr_manifest,detector_manifest,secondary_ocr,
                     ua_1995_manifest,compact_ocr_manifest,field_ocr_manifest)):
@@ -56,6 +57,7 @@ class PlateRecognizer:
             detector_manifest=assets["detector"]
             ocr_manifest=assets.get("modern") or assets.get("road") or assets["legacy"]
             preprocessing="opencv"
+            self._margin_retry = "road" in assets
             if model=="ua-auto":
                 ua_1995_manifest=assets["legacy"]
             if model=="ua-dashcam":
@@ -63,6 +65,7 @@ class PlateRecognizer:
                 tile_size=720 if tile_size is None else tile_size
                 tile_roi=(0,.28,1,.94) if tile_roi is None else tile_roi
                 recognition_threshold=.98 if recognition_threshold is None else recognition_threshold
+                weak_box_ocr=.98 if weak_box_ocr is None else weak_box_ocr  # 1.0 switches it off in practice
             if model=="ua-accurate":
                 compact_ocr_manifest=assets["compact"]
                 field_ocr_manifest=assets["fields"]
@@ -486,6 +489,8 @@ class PlateRecognizer:
                     if other[0] and sum(other[1])/max(1, len(other[1])) >= .9:
                         predictions[j] = other
                         crops[j] = crop
+        if self._margin_retry and self.rectifier.padding == 0:
+            self._read_margins(frames, tasks, crops, predictions)
         if restore and crops:
             from .preprocessing import restore_crop
             variants, owners = [], []
@@ -554,6 +559,28 @@ class PlateRecognizer:
                 country,None,kind,d.bbox,d.corners,scores,alts,text!=raw,
                 (perf_counter()-start)*1000,crop=np.asarray(crop)[:,:,::-1].copy() if self.return_crop else None))
         return output
+
+    def _read_margins(self, frames, tasks, crops, predictions, low=.7, high=.98, sure=.99):
+        """Reread uncertain plates with margins: tight corners may cut the outer letters.
+
+        A text replaces the first reading only if two of the three crops agree on it.
+        """
+        def score(p):
+            return sum(p[1])/max(1,len(p[1]))
+
+        weak = [j for j,(_,d) in enumerate(tasks)
+                if d.corners is not None and predictions[j][0] and low <= score(predictions[j]) < high]
+        if not weak:
+            return
+        views = [(PlateRectifier(pad).crop(frames[tasks[j][0]],tasks[j][1]),j) for pad in (.03,.06) for j in weak]
+        reads = self.ocr.recognize_batch([crop for crop,_ in views])
+        for j in weak:
+            group = [(predictions[j],crops[j])] + [(p,crop) for p,(crop,k) in zip(reads,views,strict=True) if k==j]
+            texts = [p[0] for p,_ in group]
+            text = max(texts,key=texts.count)
+            best,crop = max(((p,c) for p,c in group if p[0]==text),key=lambda g: score(g[0]))
+            if texts.count(text) >= 2 and score(best) >= sure:
+                predictions[j],crops[j] = best,crop
 
     def annotate(self, image: Source, results: list[PlateResult]) -> np.ndarray:
         """Draw results without modifying the input. Return BGR pixels."""

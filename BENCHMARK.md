@@ -524,3 +524,11 @@ Fresh trips, labeled after the choice and scored once (120 frames, 69 readable p
 | ua-accurate | 35 | 21 | 6 | 12 | 146 / 274 |
 
 Reused AUTO.RIA single-line test crops, ua-models-v2 OCR: 2025/2056 modern plates with the old letters, 385/397 with D F G L Y Z. Limits: one camera; half of the frames were picked where a detector suspected a plate; labels were not double-checked; the fresh set is now used. Scripts: benchmarks/dashcam_score.py (data stays local).
+
+### Weak boxes in ua-dashcam, 2026-12-22
+The profile now presets weak_box_ocr=0.98: detector boxes scored 0.3-0.4 are kept only when OCR reads them at 0.98 or higher. Exact / wrong through the profile: tuning trips 44 / 6 to 45 / 6 of 63, later trips 48 / 3 to 49 / 3 of 69; answers on unreadable plates 3 to 5 and 2 to 2. A small gain on sets that were already used, not an independent result. No consistent gain from 512 px tiles, a CLAHE pass, padded or corner-free crops, or voting over crops.
+
+## ua-models-v2 OCR in the general profiles, plates seen from the side, 2026-12-22
+ua-balanced, ua-accurate and ua-auto now use the ua-models-v2 OCR; ua-nano keeps the small one. Two fixes for angled plates: a crop is read when it is wider than 2.3 heights (was 3, foreshortened plates were dropped without a reading), and with the v2 OCR an uncertain reading (0.7-0.98) is repeated with 3% and 6% margins and replaced only if two of three crops agree and one is sure (0.99).
+Dashcam sets that were already used, exact / wrong before and after: ua-balanced 13 / 13 to 23 / 4 of 63 and 18 / 11 to 27 / 2 of 69; ua-accurate 21 / 12 to 31 / 2 of 69; ua-dashcam 45 / 6 to 46 / 6 and 49 / 3 to 50 / 4. Reused AUTO.RIA data: compact plates in ua-accurate 209 / 214 (unchanged), ua-auto modern crops 1975 to 2026 of 2056, UA-1995 crops 2020 to 2034 of 2088.
+Cost: OCR of one plate is about 6 times slower: median 24 ms instead of 3.9 ms on 200 crops, 2 threads, measured while another job loaded the PC, so only the ratio is meaningful. The download grows by 4.1 MB. ua-accurate on the tuning trips before the change: 16 / 13 of 63.

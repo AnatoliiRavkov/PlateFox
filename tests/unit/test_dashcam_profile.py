@@ -18,8 +18,9 @@ def reader(**kw):
     return PlateRecognizer(model_dir=HUB, offline=True, device="cpu", **kw)
 
 
-def test_other_profiles_do_not_use_the_unpublished_model():
-    assert [n for n, roles in PROFILES.items() if "road" in roles] == ["ua-dashcam"]
+def test_profiles_with_the_larger_ocr():
+    assert [n for n, roles in PROFILES.items() if "road" in roles] == ["ua-balanced", "ua-accurate", "ua-auto", "ua-dashcam"]
+    assert PROFILES["ua-nano"] == ("detector", "modern")
 
 
 def test_unpublished_weights_are_never_downloaded(tmp_path, monkeypatch, capsys):
@@ -43,12 +44,13 @@ def test_default_threshold_is_unchanged():
 @installed
 def test_presets():
     with reader(model="ua-dashcam") as r:
-        assert r.threshold == .98
+        assert r.threshold == .98 and r.weak_box_ocr == .98
         assert r.detector.tile == 720 and tuple(r.detector.roi) == (0, .28, 1, .94)
 
 
 @installed
 def test_explicit_values_win():
-    with reader(model="ua-dashcam", recognition_threshold=.7, tile_size=960, tile_roi=(0, 0, 1, 1)) as r:
-        assert r.threshold == .7
+    with reader(model="ua-dashcam", recognition_threshold=.7, tile_size=960, tile_roi=(0, 0, 1, 1),
+                weak_box_ocr=1.) as r:
+        assert r.threshold == .7 and r.weak_box_ocr == 1.
         assert r.detector.tile == 960 and tuple(r.detector.roi) == (0, 0, 1, 1)

@@ -13,7 +13,7 @@ SOURCE = Path("local/ua-models-v1")
 
 def test_catalog_isolation():
     assert "views" not in catalog("ua-nano")["modern"]
-    assert catalog("ua-balanced")["modern"]["views"] == 5
+    assert catalog("ua-balanced")["road"]["views"] == 5
     with pytest.raises(ValueError):
         catalog("../ua-auto")
 
@@ -57,12 +57,13 @@ def test_profiles_offline(tmp_path, monkeypatch):
             assert reader.ocr.net.load()
     main(["models", "clear", "ua-balanced", "--model-dir", str(tmp_path)])
     main(["models", "verify", "ua-auto", "--model-dir", str(tmp_path)])
-    cfg = catalog("ua-auto")["modern"]
+    cfg = catalog("ua-auto")["legacy"]
     path = tmp_path / cfg["sha256"] / cfg["file"]
     path.write_bytes(b"bad")
     with pytest.raises(FileNotFoundError):
         manager.install_profile("ua-auto")
-    manager.install_profile("ua-auto", SOURCE)
+    manager.install_profile("ua-1995", SOURCE)
+    manager.install_profile("ua-auto")
 
 
 def test_pillow_rgb_and_bgr():
