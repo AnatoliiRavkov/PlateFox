@@ -1,5 +1,5 @@
 # Unreleased
-New experimental profile ua-dashcam for small plates in wide road frames: a larger OCR model, road tiles and recognition_threshold=0.98. Its OCR weights are published as ua-models-v2 (CC BY 4.0). The recognition_threshold default is now None and still means 0.7 for every other model.
+New experimental profile ua-dashcam for small plates in wide road frames: a larger OCR model, road tiles, recognition_threshold=0.98 and weak_box_ocr=0.98. Its OCR weights are published as ua-models-v2 (CC BY 4.0). The recognition_threshold default is now None and still means 0.7 for every other model.
 
 New experimental option weak_box_ocr (off by default) keeps sub-threshold detector boxes (score 0.3-0.4) that OCR reads confidently. At 0.95 it found 14 more of 1501 plates on val, but on a small set of hand-labeled road frames it added 1 correct and 3 wrong texts.
 

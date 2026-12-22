@@ -524,3 +524,6 @@ Fresh trips, labeled after the choice and scored once (120 frames, 69 readable p
 | ua-accurate | 35 | 21 | 6 | 12 | 146 / 274 |
 
 Reused AUTO.RIA single-line test crops, ua-models-v2 OCR: 2025/2056 modern plates with the old letters, 385/397 with D F G L Y Z. Limits: one camera; half of the frames were picked where a detector suspected a plate; labels were not double-checked; the fresh set is now used. Scripts: benchmarks/dashcam_score.py (data stays local).
+
+### Weak boxes in ua-dashcam, 2026-12-22
+The profile now presets weak_box_ocr=0.98: detector boxes scored 0.3-0.4 are kept only when OCR reads them at 0.98 or higher. Exact / wrong through the profile: tuning trips 44 / 6 to 45 / 6 of 63, later trips 48 / 3 to 49 / 3 of 69; answers on unreadable plates 3 to 5 and 2 to 2. A small gain on sets that were already used, not an independent result. No consistent gain from 512 px tiles, a CLAHE pass, padded or corner-free crops, or voting over crops.

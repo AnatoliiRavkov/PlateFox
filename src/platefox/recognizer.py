@@ -63,6 +63,7 @@ class PlateRecognizer:
                 tile_size=720 if tile_size is None else tile_size
                 tile_roi=(0,.28,1,.94) if tile_roi is None else tile_roi
                 recognition_threshold=.98 if recognition_threshold is None else recognition_threshold
+                weak_box_ocr=.98 if weak_box_ocr is None else weak_box_ocr  # 1.0 switches it off in practice
             if model=="ua-accurate":
                 compact_ocr_manifest=assets["compact"]
                 field_ocr_manifest=assets["fields"]
