@@ -54,3 +54,29 @@ def test_margins_keep_the_first_reading_without_agreement():
 def test_margins_are_skipped_for_sure_and_hopeless_readings():
     for score in (.99, .5):
         assert _run(read("AB5174YA", score), [])[1] == []
+
+
+def _steep(text, score, size=(60, 32)):
+    seen = []
+
+    def recognize_batch(crops):
+        seen.extend(crop.size for crop in crops)
+        return [read(text, score) for _ in crops]
+
+    reader = SimpleNamespace(ocr=SimpleNamespace(recognize_batch=recognize_batch))
+    predictions = [("", [], []), read("AB1234CD", .99)]
+    PlateRecognizer._read_steep(reader, [Image.new("RGB", size), Image.new("RGB", size)], predictions)
+    return predictions[0][0], seen
+
+
+def test_steep_crop_is_stretched_and_read():
+    assert _steep("CE0115OA", 1.) == ("CE0115OA", [(96, 32)])
+
+
+def test_steep_reading_needs_high_confidence():
+    assert _steep("CE0115OA", .9)[0] == ""
+
+
+def test_square_and_wide_crops_are_not_stretched():
+    assert _steep("CE0115OA", 1., (40, 32))[1] == []
+    assert _steep("CE0115OA", 1., (100, 32))[1] == []
