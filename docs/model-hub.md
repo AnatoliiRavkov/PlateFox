@@ -5,9 +5,9 @@ PlateFox supports pinned Ukrainian profiles. The wheel includes manifests only. 
 | Profile | Size, bytes | Intended use |
 |---|---:|---|
 | ua-nano | 1296812 | Modern single-line plates, one OCR view |
-| ua-balanced | 1296812 | Same weights, additional perspective retries |
-| ua-accurate | 2636150 | Modern and compact layouts with field and row retries |
-| ua-auto | 1966393 | Compare modern and 1995 single-line formats |
+| ua-balanced | 5410002 | Modern single-line plates, larger OCR (ua-models-v2) with extra views |
+| ua-accurate | 6749340 | Modern and compact layouts with field and row retries |
+| ua-auto | 6079583 | Compare modern and 1995 single-line formats |
 | ua-1995 | 1296724 | Five digits and two letters |
 | ua-dashcam | 5410002 | Experimental: small single-line plates in wide road and dashcam frames |
 

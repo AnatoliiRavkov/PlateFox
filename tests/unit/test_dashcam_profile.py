@@ -18,8 +18,9 @@ def reader(**kw):
     return PlateRecognizer(model_dir=HUB, offline=True, device="cpu", **kw)
 
 
-def test_other_profiles_do_not_use_the_unpublished_model():
-    assert [n for n, roles in PROFILES.items() if "road" in roles] == ["ua-dashcam"]
+def test_profiles_with_the_larger_ocr():
+    assert [n for n, roles in PROFILES.items() if "road" in roles] == ["ua-balanced", "ua-accurate", "ua-auto", "ua-dashcam"]
+    assert PROFILES["ua-nano"] == ("detector", "modern")
 
 
 def test_unpublished_weights_are_never_downloaded(tmp_path, monkeypatch, capsys):
