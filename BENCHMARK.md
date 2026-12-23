@@ -558,3 +558,16 @@ python -m benchmarks.dashcam_tracker. 120 development clips of about 2 s, 63 rea
 | 5 | 2 | new | 40 | 4 | 46 | 89 | 0 | 61 |
 
 Exact and wrong count the track covering the labeled box. One clip mixes two very different texts in a track with both versions. The repeat count is zero by design, because equal text continues a live track. Association does not reduce wrong texts. Tracker.update on synthetic moving plates, old / new median ms per frame: 0.20 / 0.17 with 2 plates, 0.83 / 0.49 with 5, 6.3 / 2.5 with 15 (fewer broken tracks to compare).
+
+## Unanswered red plates, 2026-12-23
+Of 74 red plates without an answer on whole photos (ua-balanced, ua-models-v4), 18 had no detector box; most of the others were readable, but the predicted corners cut the plate or took in too much around it.
+
+Now a transit reading below 0.98 is repeated on a crop with a 6% margin and on two views warped from corners found by the red area. A text is accepted only if two of the four readings agree and the best is at least 0.97. Same weights. Plates were split in two by a hash of the text: the rule was chosen on half A and checked once on half B.
+
+| Whole photos, ua-balanced | Before: exact / wrong / none | After |
+|-|-|-|
+| half A (160 photos, tuning) | 119 / 5 / 36 | 136 / 1 / 23 |
+| half B (126 photos, held out from this choice) | 81 / 7 / 38 | 87 / 3 / 36 |
+| all 286 | 200 / 12 / 74 | 223 / 4 / 59 |
+
+No transit answers on the 433 other boxes or elsewhere on these photos, before and after. On 360 dashcam frames all texts are identical and there are no transit answers. Time per photo, 2 threads, two processes in parallel: median 135 and 120 ms (noise), P95 323 and 452 ms. Labels were made by eye by the assistant. Half B is not a new dataset: earlier code fixes used photos from both halves, and the detector was trained on this archive.

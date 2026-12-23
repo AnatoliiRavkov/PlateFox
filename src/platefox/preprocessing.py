@@ -159,3 +159,67 @@ def red_plate(crop, share=.4):
     red, other = a[:, :, 0], np.maximum(a[:, :, 1], a[:, :, 2])
     green, blue = a[:, :, 1], a[:, :, 2]
     return bool(((red - other > 30) & (red - other > .25 * red) & (green - blue < .35 * (red - blue))).mean() >= share)
+
+
+def red_corners(frame, box):
+    """Corners (TL TR BR BL) of the red plate area around a detector box, or None. Needs OpenCV."""
+    import cv2
+
+    left, top, right, bottom = box
+    w, h = right - left, bottom - top
+    height, width = frame.shape[:2] if isinstance(frame, np.ndarray) else frame.size[::-1]
+    x0, y0 = max(0, int(left - .25 * w)), max(0, int(top - .4 * h))
+    x1, y1 = min(width, int(right + .25 * w)), min(height, int(bottom + .4 * h))
+    if min(x1 - x0, y1 - y0) < 8:
+        return None
+    part = read(frame[y0:y1, x0:x1]) if isinstance(frame, np.ndarray) else frame.crop((x0, y0, x1, y1))
+    scale = 400 / (x1 - x0)
+    small = cv2.resize(np.asarray(part.convert("RGB")), None, fx=scale, fy=scale,
+                       interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR).astype(np.int16)
+    red, green, blue = small[..., 0], small[..., 1], small[..., 2]
+    gap = red - np.maximum(green, blue)
+    mask = ((gap > 25) & (gap > .2 * red) & (green - blue < .35 * (red - blue))).astype(np.uint8)
+    size = max(3, round(h * scale * .06)) | 1
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((size, size), np.uint8))
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    if count < 2:
+        return None
+    best = 1 + int(np.argmax(stats[1:, 4]))
+    outlines = cv2.findContours((labels == best).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
+    hull = cv2.convexHull(max(outlines, key=cv2.contourArea))
+    area = cv2.contourArea(hull)
+    if area < .2 * w * h * scale ** 2:
+        return None
+    quad = None
+    for step in np.linspace(.01, .12, 23):
+        shape = cv2.approxPolyDP(hull, step * cv2.arcLength(hull, True), True)
+        if len(shape) <= 4:
+            quad = shape[:, 0].astype(np.float32) if len(shape) == 4 else None
+            break
+    if quad is None or cv2.contourArea(quad) < .85 * area:
+        quad = cv2.boxPoints(cv2.minAreaRect(hull))
+    if stats[best, 4] < .55 * cv2.contourArea(quad):
+        return None
+    by_x = quad[np.argsort(quad[:, 0])]
+    a, d = by_x[:2][np.argsort(by_x[:2, 1])]
+    b, c = by_x[2:][np.argsort(by_x[2:, 1])]
+    wide = np.linalg.norm(b - a) + np.linalg.norm(c - d)
+    tall = np.linalg.norm(d - a) + np.linalg.norm(c - b)
+    if not .8 < wide / max(1, tall) < 7:
+        return None
+    return np.array([a, b, c, d], np.float32) / scale + np.array([x0, y0], np.float32)
+
+
+def flatten_plate(frame, corners, margin):
+    """Warp plate corners to an upright 4.6:1 view with a margin on every side. Needs OpenCV."""
+    import cv2
+
+    a, b, c, d = corners
+    h = int(np.clip(round((np.linalg.norm(d - a) + np.linalg.norm(c - b)) / 2), 24, 96))
+    w = round(4.6 * h)
+    inner = np.array([[0, 0], [w, 0], [w, h], [0, h]], np.float32) * (1 - 2 * margin) + (margin * w, margin * h)
+    matrix = cv2.getPerspectiveTransform(corners, inner.astype(np.float32))
+    image = frame if isinstance(frame, np.ndarray) else np.asarray(frame.convert("RGB"))
+    view = cv2.warpPerspective(image, matrix, (w, h), borderMode=cv2.BORDER_REPLICATE)
+    return read(view) if isinstance(frame, np.ndarray) else Image.fromarray(view)

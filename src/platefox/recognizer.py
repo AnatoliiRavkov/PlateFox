@@ -521,7 +521,7 @@ class PlateRecognizer:
             self._read_steep(crops, predictions)
         if self._margin_retry and self.rectifier.padding == 0:
             self._read_margins(frames, tasks, crops, predictions)
-        red = self._read_red(crops, predictions) if self.transit is not None and crops else set()
+        red = self._read_red(crops, predictions, frames, tasks) if self.transit is not None and crops else set()
         if restore and crops:
             from .preprocessing import restore_crop
             variants, owners = [], []
@@ -594,26 +594,56 @@ class PlateRecognizer:
                 (perf_counter()-start)*1000,crop=np.asarray(crop)[:,:,::-1].copy() if self.return_crop else None))
         return output
 
-    def _read_red(self, crops, predictions):
+    def _read_red(self, crops, predictions, frames=None, tasks=None):
         """Read white-on-red transit plates (12 AB 3456, T1 AB 2345) from inverted crops.
 
+        A reading below 0.98 needs a second equal one from a wider crop or from corners found by color.
         An unsure reading leaves the ordinary one in place: red light can color a white plate.
         """
-        from .preprocessing import red_plate
+        from .preprocessing import flatten_plate, red_corners, red_plate
+
+        def upright(crop):
+            view = ImageOps.invert(crop.convert("RGB"))
+            if 1.3*view.height < view.width <= 2.3*view.height:
+                view = view.resize((3*view.height,view.height))  # seen from the side
+            return view
+
+        def score(p):
+            return sum(p[1])/max(1,len(p[1]))
 
         indices = [j for j,crop in enumerate(crops) if red_plate(crop)]
         found = set()
-        if indices:
-            views = []
+        if not indices:
+            return found
+        reads = {j: [p] for j,p in zip(indices,self.transit.recognize_batch([upright(crops[j]) for j in indices]),
+                                       strict=True)}
+        views = []
+        if frames is not None:
             for j in indices:
-                view = ImageOps.invert(crops[j].convert("RGB"))
-                if 1.3*view.height < view.width <= 2.3*view.height:
-                    view = view.resize((3*view.height,view.height))  # seen from the side
-                views.append(view)
-            for j,p in zip(indices,self.transit.recognize_batch(views),strict=True):
-                if p[0] and sum(p[1])/max(1,len(p[1])) >= RED_SURE:
-                    predictions[j] = p
+                if reads[j][0][0] and score(reads[j][0]) >= .98:
+                    continue
+                i,d = tasks[j]
+                views.append((j,upright(PlateRectifier(.06).crop(frames[i],d))))
+                corners = red_corners(frames[i],d.bbox)
+                if corners is not None:
+                    views.extend((j,ImageOps.invert(flatten_plate(frames[i],corners,m))) for m in (.02,.05))
+        if views:
+            for (j,_),p in zip(views,self.transit.recognize_batch([v for _,v in views]),strict=True):
+                reads[j].append(p)
+        for j,group in reads.items():
+            first = group[0]
+            if len(group) == 1:
+                if first[0] and score(first) >= RED_SURE:
+                    predictions[j] = first
                     found.add(j)
+                continue
+            texts = [p[0] for p in group if p[0]]
+            if not texts:
+                continue
+            best = max((p for p in group if p[0]),key=lambda p: (texts.count(p[0]),score(p)))
+            if texts.count(best[0]) >= 2 and score(best) >= .97:
+                predictions[j] = best
+                found.add(j)
         return found
 
     def _read_steep(self, crops, predictions, sure=.95):
