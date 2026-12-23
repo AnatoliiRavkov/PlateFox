@@ -538,3 +538,9 @@ In profiles with the ua-models-v2 OCR, a crop 1.3-2.3 times wider than high that
 
 ### Red transit plates (transit_plates), 2026-12-23
 Synthetic validation plates 1444 / 1500, degraded copies 1292 / 1500. One real red photo is read correctly by ua-balanced, ua-accurate, ua-auto and ua-dashcam, but the symbol positions used for training came from this photo, so it is not an independent test. Accuracy on real plates is unknown. With the option on, 240 labeled dashcam frames gave no transit answers and unchanged results.
+
+### Real red plates, first letter T, 2026-12-23 (ua-models-v4)
+training/find_red_plates.py streamed the AUTO.RIA Numberplate Dataset 2026-01-13 (CC BY 4.0, ARS Online OU; 18107 train and val photos): 719 labeled boxes with a red, orange or yellow background, 286 readable one-row red transit crops of 141 different plates, 22 unreadable, 2 three-row, 409 others (ads, yellow or painted-over plates). Texts were labeled by eye by the assistant, starting from model output, not checked by the owner. 108 of the 141 plates start with T (T5 AB 1234), which the ua-models-v3 weights cannot output.
+Crops from the labeled corners, exact / wrong / no answer of 286: ua-models-v3 49 / 200 / 37; ua-models-v4 (T allowed in the first position, synthetic plates only, best epoch 3 of 3) 254 / 4 / 28. No answers on the other 409.
+Whole photos through ua-balanced with ua-models-v4: 200 exact, 12 wrong, 74 without a transit answer or text (18 of them had no box even at score 0.2). No false transit answers elsewhere on these photos.
+The archive's plates were not used to train the transit OCR, but two code fixes (yellow is not red, side views are stretched) came from looking at these photos, and the detector was trained on this archive, so whole-photo figures are optimistic. On 240 dashcam frames nothing changed (50 / 4 and 46 / 6).

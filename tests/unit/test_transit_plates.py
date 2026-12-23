@@ -16,7 +16,7 @@ def crop(color, size=(120, 30)):
 
 @pytest.mark.parametrize(("color", "expected"), [
     ((205, 40, 80), True), ((90, 20, 30), True), ((230, 230, 230), False),
-    ((240, 200, 60), False), ((40, 60, 160), False), ((25, 10, 10), False)])
+    ((240, 200, 60), False), ((235, 150, 40), False), ((40, 60, 160), False), ((25, 10, 10), False)])
 def test_red_background(color, expected):
     assert red_plate(crop(color)) is expected
 
@@ -52,7 +52,7 @@ def test_transit_weights_are_a_separate_download(capsys):
     assert not any("transit" in roles for roles in PROFILES.values())
     cfg = catalog("ua-transit")["transit"]
     assert cfg["slots"] == "DDLLDDDD" and cfg["license"] == "CC-BY-4.0"
-    assert cfg["source"].endswith("/ua-models-v3/platefox-ua-transit-v1.onnx")
+    assert cfg["source"].endswith("/ua-models-v4/platefox-ua-transit-v2.onnx")
     main(["models", "list"])
     assert "ua-transit" in capsys.readouterr().out
 
@@ -68,3 +68,25 @@ def test_missing_transit_weights_are_not_downloaded_silently(tmp_path, monkeypat
     monkeypatch.setattr("platefox.model_manager.urlopen", lambda *a, **kw: pytest.fail("Unexpected network"))
     with pytest.raises(FileNotFoundError):
         ModelManager(tmp_path).install_profile("ua-transit")
+
+
+def _red(text, score, size=(120, 30)):
+    seen = []
+
+    def recognize_batch(crops):
+        seen.extend(c.size for c in crops)
+        return [(text, [score] * 8, [])] * len(crops)
+
+    reader = SimpleNamespace(transit=SimpleNamespace(recognize_batch=recognize_batch))
+    predictions = [("AB1234CD", [.9] * 8, [])]
+    found = PlateRecognizer._read_red(reader, [crop((205, 40, 80), size)], predictions)
+    return found, predictions[0][0], seen
+
+
+def test_unsure_transit_reading_keeps_the_ordinary_one():
+    assert _red("T1AB2345", .8)[:2] == (set(), "AB1234CD")
+    assert _red("T1AB2345", .99)[:2] == ({0}, "T1AB2345")
+
+
+def test_red_plate_seen_from_the_side_is_stretched():
+    assert _red("T1AB2345", .99, (60, 30))[2] == [(90, 30)]

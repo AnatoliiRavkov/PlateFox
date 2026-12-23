@@ -220,12 +220,12 @@
   },
   "transit": {
     "alphabet": "ABCEHIKMOPTX0123456789DFGLYZ",
-    "best_epoch": 2,
+    "best_epoch": 3,
     "bytes": 4782859,
     "color": "GRAY",
     "dataset": "AUTO.RIA Numberplate OCR UA Dataset, Copyright 2018-2025 ARS Online OU. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Filtered and rectified. Single symbols were cut out and composed into synthetic red transit plates; fine-tuned from the ua-models-v2 OCR. https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip Glyphs moved to the transit plate layout.",
     "decoder": "ua_cnn",
-    "file": "platefox-ua-transit-v1.onnx",
+    "file": "platefox-ua-transit-v2.onnx",
     "format": "probabilities",
     "input": "image",
     "layout": "NCHW",
@@ -238,16 +238,16 @@
     "scale": 0.00392156862745098,
     "schema": 1,
     "seed": 14,
-    "sha256": "fe7cc877e053b2b4d7a5a3ea218e6e38c864cade961450dc1c56dc1f0ff0f0be",
+    "sha256": "9e6f55ca478f48b734e5481aab248da677f499efd09f6de63fdb10591608dad5",
     "size": [
       128,
       24
     ],
     "slots": "DDLLDDDD",
-    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v3/platefox-ua-transit-v1.onnx",
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v4/platefox-ua-transit-v2.onnx",
     "train_count": 24000,
     "training_source": "training/train_transit.py",
-    "version": "1",
+    "version": "2",
     "views": 5
   }
 }

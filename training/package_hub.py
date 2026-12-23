@@ -51,19 +51,19 @@ def prepare(license_id):
     (target / "NOTICE.txt").write_bytes(notice(configs, license_id).encode())
 
 
-def add_model(role, location, tag, license_id="LicenseRef-Pending", note=""):
+def add_model(role, location, tag, license_id="LicenseRef-Pending", note="", version="1"):
     """Pin one more model in the catalog; with the pending license downloads stay blocked."""
     manifest = Path(location)
     cfg = json.loads(manifest.read_text(encoding="utf8"))
     src = manifest.parent / cfg["file"]
     if src.suffix != ".onnx" or hashlib.sha256(src.read_bytes()).hexdigest() != cfg["sha256"]:
         raise ValueError(f"Invalid {role} weights")
-    name = f"platefox-ua-{role}-v1.onnx"
+    name = f"platefox-ua-{role}-v{version}.onnx"
     target = Path("local") / tag
     target.mkdir(exist_ok=True)
     shutil.copyfile(src, target / name)
     cfg.update(
-        file=name, version="1", training_source=cfg["source"], license=license_id,
+        file=name, version=version, training_source=cfg["source"], license=license_id,
         bytes=src.stat().st_size,
         source=f"https://github.com/AnatoliiRavkov/PlateFox/releases/download/{tag}/{name}",
     )
@@ -127,8 +127,9 @@ if __name__ == "__main__":
                         help="Add one model in a new release tag; unpublished unless --add-license")
     parser.add_argument("--add-license", default="LicenseRef-Pending")
     parser.add_argument("--note", default="", help="Replaces the fine-tuning remark in the dataset text")
+    parser.add_argument("--asset-version", default="1")
     args = parser.parse_args()
     if args.add:
-        add_model(*args.add, args.add_license, args.note)
+        add_model(*args.add, args.add_license, args.note, args.asset_version)
     else:
         prepare(args.license)

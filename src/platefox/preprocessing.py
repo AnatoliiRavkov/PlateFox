@@ -154,7 +154,8 @@ def plate_features(im):
 
 
 def red_plate(crop, share=.4):
-    """True if most of the crop is saturated red: the background of a transit plate."""
+    """True if most of the crop is saturated red, not yellow or orange: a transit plate background."""
     a = np.asarray(crop if crop.mode == "RGB" else crop.convert("RGB")).astype(np.int16)
     red, other = a[:, :, 0], np.maximum(a[:, :, 1], a[:, :, 2])
-    return bool(((red - other > 30) & (red - other > .25 * red)).mean() >= share)
+    green, blue = a[:, :, 1], a[:, :, 2]
+    return bool(((red - other > 30) & (red - other > .25 * red) & (green - blue < .35 * (red - blue))).mean() >= share)
