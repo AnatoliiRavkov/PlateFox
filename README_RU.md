@@ -1,6 +1,6 @@
-# PlateFox 0.2.1
+# PlateFox 0.3.0
 
-PlateVision теперь называется PlateFox. Устанавливайте эту предварительную версию из исходников в чистом окружении. Старые импорты и команда platevision работают. Устанавливайте только один из двух пакетов в окружение.
+PlateVision теперь называется PlateFox. Устанавливайте пакет с PyPI в чистом окружении. Старые импорты и команда platevision работают. Устанавливайте только один из двух пакетов в окружение.
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 
@@ -8,11 +8,11 @@ PlateVision теперь называется PlateFox. Устанавливай
 
 ## Установка
 
-Создайте окружение Python x64, предпочтительно 3.12. Запускайте из корня проекта. Вторая команда добавляет видео и OpenCV для USB-камер, CLAHE и коррекции перспективы.
+Создайте окружение Python x64, предпочтительно 3.12. Для установки из исходников выполните `python -m pip install .` в корне проекта. Вторая команда добавляет видео и OpenCV для USB-камер, CLAHE и коррекции перспективы.
 
 ~~~text
-python -m pip install .
-python -m pip install ".[video,opencv]"
+python -m pip install platefox
+python -m pip install "platefox[video,opencv]"
 platefox doctor
 platefox models verify
 ~~~
@@ -72,7 +72,7 @@ with PlateRecognizer(intra_op_num_threads=1) as r:
 Профили nano, balanced и accurate сверяют SHA256 при загрузке. На двух открытых фотографиях все три профиля прочитали три номера. Этой проверки недостаточно для оценки точности на дорогах. Перед использованием проверьте лицензии весов. Для видео на CPU попробуйте preprocessing="opencv" и intra_op_num_threads=2. По умолчанию используется Pillow.
 
 ~~~text
-python -m pip install ".[opencv]"
+python -m pip install "platefox[opencv]"
 platefox models download balanced
 platefox models verify balanced
 platefox doctor --model balanced

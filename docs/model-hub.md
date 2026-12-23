@@ -19,7 +19,7 @@ Red transit plates (12 AB 3456 or T1 AB 2345, one row): run `platefox models dow
 Names describe processing modes. They do not guarantee relative accuracy. The existing nano, balanced and accurate names still refer to third-party models. The default stays synthetic.
 
 ~~~text
-python -m pip install ".[opencv]"
+python -m pip install "platefox[opencv]"
 platefox models list
 platefox models info ua-auto
 platefox models download ua-auto
