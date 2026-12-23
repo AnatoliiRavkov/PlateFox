@@ -544,3 +544,17 @@ training/find_red_plates.py streamed the AUTO.RIA Numberplate Dataset 2026-01-13
 Crops from the labeled corners, exact / wrong / no answer of 286: ua-models-v3 49 / 200 / 37; ua-models-v4 (T allowed in the first position, synthetic plates only, best epoch 3 of 3) 254 / 4 / 28. No answers on the other 409.
 Whole photos through ua-balanced with ua-models-v4: 200 exact, 12 wrong, 74 without a transit answer or text (18 of them had no box even at score 0.2). No false transit answers elsewhere on these photos.
 The archive's plates were not used to train the transit OCR, but two code fixes (yellow is not red, side views are stretched) came from looking at these photos, and the detector was trained on this archive, so whole-photo figures are optimistic. On 240 dashcam frames nothing changed (50 / 4 and 46 / 6).
+
+## Tracker association on dashcam clips, 2026-12-23
+python -m benchmarks.dashcam_tracker. 120 development clips of about 2 s, 63 readable plates labeled on the middle frame, cached v7-road readings with OCR >= 0.93, voting_window 7. Development data, no independent check. Old: box overlap only. New: overlap, then equal text, then a near box with similar text.
+
+| fps | min_confirmations | Association | Exact | Wrong | Labeled plates read in the clip | Tracks | Tracks repeating a text | Events |
+|-|-|-|-|-|-|-|-|-|
+| 15 | 1 | old | 40 | 4 | 48 | 129 | 20 | 175 |
+| 15 | 1 | new | 40 | 4 | 48 | 94 | 0 | 141 |
+| 5 | 1 | old | 40 | 4 | 49 | 133 | 32 | 151 |
+| 5 | 1 | new | 40 | 4 | 49 | 89 | 0 | 109 |
+| 5 | 2 | old | 37 | 4 | 42 | 133 | 32 | 51 |
+| 5 | 2 | new | 40 | 4 | 46 | 89 | 0 | 61 |
+
+Exact and wrong count the track covering the labeled box. One clip mixes two very different texts in a track with both versions. The repeat count is zero by design, because equal text continues a live track. Association does not reduce wrong texts. Tracker.update on synthetic moving plates, old / new median ms per frame: 0.20 / 0.17 with 2 plates, 0.83 / 0.49 with 5, 6.3 / 2.5 with 15 (fewer broken tracks to compare).
