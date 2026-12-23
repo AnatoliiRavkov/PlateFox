@@ -11,16 +11,19 @@ PROFILES = {
     "ua-1995": ("detector", "legacy"),
     "ua-dashcam": ("detector", "road"),
 }
+# Optional parts for the profiles above. Not usable as a model on their own.
+EXTRAS = {"ua-transit": ("transit",)}
+PACKAGES = {**PROFILES, **EXTRAS}
 
 
 def catalog(profile: str) -> dict[str, dict]:
     """Load a fresh, release-pinned manifest for every profile component."""
-    if profile not in PROFILES:
+    if profile not in PACKAGES:
         raise ValueError(f"Unknown PlateFox profile: {profile}")
     assets = json.loads(
         Path(__file__).with_name("ua-hub.json").read_text(encoding="utf8")
     )
-    result = {role: assets[role] for role in PROFILES[profile]}
+    result = {role: assets[role] for role in PACKAGES[profile]}
     if profile == "ua-nano":
         result["modern"].pop("perspective_retry", None)
         result["modern"].pop("views", None)

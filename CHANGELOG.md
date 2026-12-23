@@ -1,6 +1,8 @@
 # Unreleased
 ua-balanced, ua-accurate and ua-auto use the larger ua-models-v2 OCR (run models download again after upgrading; about 4 MB more). It knows the letters D F G L Y Z and makes fewer mistakes. Plates seen from the side are no longer dropped, and uncertain readings are repeated with margins so tight corners do not cut the outer letters. Plates at a steep angle (crop down to 1.3 times wider than high) are stretched and read again.
 
+New experimental option transit_plates=True (CLI --transit-plates) reads red Ukrainian transit plates, two digits, two letters, four digits, with any ua- profile. Off by default; the weights are a separate download, models download ua-transit (ua-models-v3, CC BY 4.0). Trained on synthetic plates; accuracy on real ones is unknown.
+
 New experimental profile ua-dashcam for small plates in wide road frames: a larger OCR model, road tiles, recognition_threshold=0.98 and weak_box_ocr=0.98. Its OCR weights are published as ua-models-v2 (CC BY 4.0). The recognition_threshold default is now None and still means 0.7 for every other model.
 
 New experimental option weak_box_ocr (off by default) keeps sub-threshold detector boxes (score 0.3-0.4) that OCR reads confidently. At 0.95 it found 14 more of 1501 plates on val, but on a small set of hand-labeled road frames it added 1 correct and 3 wrong texts.

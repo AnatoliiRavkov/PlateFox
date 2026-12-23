@@ -4,7 +4,7 @@ from time import perf_counter
 from typing import overload
 
 import numpy as np
-from PIL import ImageDraw
+from PIL import ImageDraw, ImageOps
 
 from .detector import PlateDetector
 from .geometry import PlateRectifier
@@ -17,6 +17,8 @@ from .validator import PlateValidator
 
 # Lowest detector score a weak_box_ocr proposal may have; readable weak val boxes all scored >= 0.3.
 WEAK_FLOOR = .3
+# The detector was not trained on red plates and scores them lower; OCR must then be this sure.
+RED_FLOOR, RED_SURE = .2, .95
 
 class PlateRecognizer:
     """Offline ANPR pipeline. Default profile is the synthetic baseline."""
@@ -41,7 +43,9 @@ class PlateRecognizer:
                  ua_format_prior: bool=True,
                  closeup_ocr: bool=True,
                  weak_box_ocr: float | None=None,
-                 tile_roi: tuple[float, float, float, float] | None=None):
+                 tile_roi: tuple[float, float, float, float] | None=None,
+                 transit_plates: bool=False,
+                 transit_manifest: str | Path | None=None):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         self._margin_retry = False
@@ -138,6 +142,16 @@ class PlateRecognizer:
         if ua_format_route is not None and legacy is None:
             raise ValueError("ua_format_route requires ua-auto or ua_1995_manifest")
         self.ocr = PlateOCR(ocr,secondary,legacy,ua_format_route,ua_format_prior,recognition_threshold)
+        if transit_plates and transit_manifest is None:
+            if not self.fast:
+                raise ValueError("transit_plates requires a Ukrainian profile or preprocessing='opencv'")
+            transit_manifest = manager.install_profile("ua-transit")["transit"]
+        self.transit: PlateOCR | None = None
+        if transit_manifest is not None:
+            network = Network(Path(transit_manifest),manager,device,intra_op_num_threads,inter_op_num_threads)
+            if network.cfg.get("slots") != "DDLLDDDD" or not self.fast:
+                raise ValueError("Transit OCR requires a DDLLDDDD manifest and preprocessing='opencv'")
+            self.transit = PlateOCR(network)
         self.compact_net = None
         if compact_ocr_manifest is not None:
             compact = Network(Path(compact_ocr_manifest), manager, device,
@@ -182,6 +196,8 @@ class PlateRecognizer:
             self.compact_net.session = None
         if self.ocr.legacy is not None:
             self.ocr.legacy.net.session = None
+        if self.transit is not None:
+            self.transit.net.session = None
         if self.ocr.secondary is not None:
             self.ocr.secondary.session = None
         if self.letters:
@@ -203,22 +219,23 @@ class PlateRecognizer:
         return self._detect([read_bgr(image) if self.fast else read(image)])[0]
 
     def _detect(self,frames,detector=None,weak=None):
-        """``weak``, if a list, receives sub-threshold proposals (score >= WEAK_FLOOR) per frame."""
+        """``weak``, if a list, receives sub-threshold proposals (score >= floor) per frame."""
         det = self.detector
+        floor = WEAK_FLOOR if self.transit is None else RED_FLOOR
         if weak is not None:
             weak[:] = [[] for _ in frames]
         if self.adaptive_zoom and detector is None:
             coarse = [] if weak is not None and det.zoom_threshold <= WEAK_FLOOR else None
             groups = det.detect_zoom(frames, coarse)
             if coarse:
-                weak[:] = [[d for d in g if d.confidence >= WEAK_FLOOR] for g in coarse]
+                weak[:] = [[d for d in g if d.confidence >= floor] for g in coarse]
             if self.low_light_retry:
                 groups = det.retry_low_light(frames, groups)
         elif self.low_light_retry and detector is None:
             groups = det.detect_low_light(frames)
-        elif weak is not None and detector is None and det.threshold > WEAK_FLOOR:
+        elif weak is not None and detector is None and det.threshold > floor:
             # One pass at the floor: NMS keeps stronger boxes, so the strong set is unchanged.
-            found = PlateDetector(det.net,WEAK_FLOOR,det.iou,det.tile,det.zoom_threshold,det.roi).detect_batch(frames)
+            found = PlateDetector(det.net,floor,det.iou,det.tile,det.zoom_threshold,det.roi).detect_batch(frames)
             groups = [[d for d in g if d.confidence >= det.threshold] for g in found]
             weak[:] = [[d for d in g if d.confidence < det.threshold] for g in found]
         else:
@@ -335,7 +352,7 @@ class PlateRecognizer:
         start = perf_counter()
         frames = [read_bgr(im) if self.fast else read(im) for im in images]
         from .preprocessing import recover_frame
-        weak: list | None = [] if self.weak_box_ocr is not None else None
+        weak: list | None = [] if self.weak_box_ocr is not None or self.transit is not None else None
         groups = self._detect(frames, weak=weak)
         results = self._predict(frames,groups,start)
         for i,frame in enumerate(frames):
@@ -378,19 +395,30 @@ class PlateRecognizer:
         return results
 
     def _weak_boxes(self, frames, groups, weak, results, start):
-        """Keep a sub-threshold box only if OCR reads it with weak_box_ocr confidence."""
-        from .detector import iou
+        """Keep a sub-threshold box only if OCR reads it with weak_box_ocr confidence.
 
-        keep = max(self.weak_box_ocr, self.threshold)
+        With a transit reader, weaker red boxes are tried as well.
+        """
+        from .detector import iou
+        from .preprocessing import red_plate
+
+        plain = self.weak_box_ocr is not None
+        keep = max(self.weak_box_ocr or 0., self.threshold)
+
+        def wanted(frame, d):
+            return (plain and d.confidence >= WEAK_FLOOR
+                    or self.transit is not None and red_plate(self.rectifier.crop(frame, d)))
+
         tasks = [[d for d in candidates
-                  if all(iou(d.bbox, s.bbox) < .3 for s in [*groups[i], *results[i]])]
+                  if wanted(frames[i], d) and all(iou(d.bbox, s.bbox) < .3 for s in [*groups[i], *results[i]])]
                  for i, candidates in enumerate(weak)]
         indices = [i for i, t in enumerate(tasks) if t]
         if not indices:
             return
         found = self._predict([frames[i] for i in indices], [tasks[i] for i in indices], start)
         for i, group in zip(indices, found, strict=True):
-            results[i].extend(p for p in group if p.recognition_confidence >= keep)
+            results[i].extend(p for p in group if p.recognition_confidence >=
+                              (max(RED_SURE, self.threshold) if p.plate_type == "transit" else keep))
 
     def _closeup(self, frames, results, start):
         """Read an empty, plate-shaped frame as one crop: the plate fills the photo."""
@@ -493,6 +521,7 @@ class PlateRecognizer:
             self._read_steep(crops, predictions)
         if self._margin_retry and self.rectifier.padding == 0:
             self._read_margins(frames, tasks, crops, predictions)
+        red = self._read_red(crops, predictions) if self.transit is not None and crops else set()
         if restore and crops:
             from .preprocessing import restore_crop
             variants, owners = [], []
@@ -547,11 +576,14 @@ class PlateRecognizer:
                     scores = predictions[j][1]
                     if sum(other[1])/max(1,len(other[1])) > sum(scores)/max(1,len(scores)):
                         predictions[j] = other
-        for (i,d),crop,(raw,scores,alts) in zip(tasks,crops,predictions):
+        for j,((i,d),crop,(raw,scores,alts)) in enumerate(zip(tasks,crops,predictions)):
             conf = sum(scores)/max(1,len(scores))
             if not raw or conf<self.threshold or (restore and conf<.9):
                 continue
-            text,country,kind = self.validator.validate(raw,scores,alts) if self.validator else (raw,None,None)
+            if j in red:
+                text,country,kind = raw,"UA","transit"
+            else:
+                text,country,kind = self.validator.validate(raw,scores,alts) if self.validator else (raw,None,None)
             if self.ocr.legacy is not None and self.validator and self.validator.country in (None,"UA"):
                 if len(raw)==7 and raw[:5].isdigit() and raw[5:].isalpha():
                     kind="ua_1995_candidate"
@@ -561,6 +593,17 @@ class PlateRecognizer:
                 country,None,kind,d.bbox,d.corners,scores,alts,text!=raw,
                 (perf_counter()-start)*1000,crop=np.asarray(crop)[:,:,::-1].copy() if self.return_crop else None))
         return output
+
+    def _read_red(self, crops, predictions):
+        """Read white-on-red transit plates (12 AB 3456) from inverted crops."""
+        from .preprocessing import red_plate
+
+        indices = [j for j,crop in enumerate(crops) if red_plate(crop)]
+        if indices:
+            inverted = [ImageOps.invert(crops[j].convert("RGB")) for j in indices]
+            for j,p in zip(indices,self.transit.recognize_batch(inverted),strict=True):
+                predictions[j] = p  # the ordinary readers cannot output this format
+        return set(indices)
 
     def _read_steep(self, crops, predictions, sure=.95):
         """Stretch and read plates seen at a steep angle, too narrow for the ordinary pass.

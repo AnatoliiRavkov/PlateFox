@@ -18,14 +18,15 @@ from urllib.request import Request
 import numpy as np
 
 from platefox import PlateRecognizer, model_manager
+from platefox.hub import EXTRAS, catalog
 from platefox.hub import PROFILES as ALL_PROFILES
-from platefox.hub import catalog
 from platefox.model_manager import ModelManager
 
 PROFILES = [n for n in ALL_PROFILES  # only published weights
             if all(c["license"] != "LicenseRef-Pending" for c in catalog(n).values())]
 RELEASES = ["https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v1/",
-            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v2/"]
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v2/",
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v3/"]
 
 
 def main():
@@ -47,10 +48,10 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         manager = ModelManager(root, auto_download=True)
-        for name in PROFILES:
+        for name in [*PROFILES, *EXTRAS]:
             manager.install_profile(name)
         files = sorted(p for p in root.rglob("*.onnx"))
-        pins = {c["sha256"]: c["file"] for n in PROFILES for c in catalog(n).values()}
+        pins = {c["sha256"]: c["file"] for n in [*PROFILES, *EXTRAS] for c in catalog(n).values()}
         report["downloads"] = len(calls)
         report["unique_pins"] = len(pins)
         report["files_in_cache"] = len(files)
@@ -69,7 +70,8 @@ def main():
         model_manager.urlopen = blocked
         frame = np.zeros((480, 640, 3), np.uint8)
         for name in PROFILES:
-            with PlateRecognizer(model=name, model_dir=root, offline=True, device="cpu") as r:
+            with PlateRecognizer(model=name, model_dir=root, offline=True, device="cpu",
+                                 transit_plates=True) as r:
                 r.recognize(frame)
         report["offline_profiles_ok"] = len(PROFILES)
     if args.mirror is None:

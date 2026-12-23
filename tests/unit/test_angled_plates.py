@@ -42,18 +42,18 @@ def read(text, score):
 
 def test_margins_replace_a_cut_letter_when_two_crops_agree():
     pytest.importorskip("cv2")
-    assert _run(read("AB5174YA", .94), [read("AB5174YB", .999), read("AB5174YB", .998)]) == ("AB5174YB", [2])
+    assert _run(read("AB1234YA", .94), [read("AB1234YB", .999), read("AB1234YB", .998)]) == ("AB1234YB", [2])
 
 
 def test_margins_keep_the_first_reading_without_agreement():
     pytest.importorskip("cv2")
-    assert _run(read("AB5174YA", .94), [read("AB5174YB", .999), read("AB5174XB", .999)])[0] == "AB5174YA"
-    assert _run(read("AB5174YA", .94), [read("AB5174YB", .97), read("AB5174YB", .97)])[0] == "AB5174YA"
+    assert _run(read("AB1234YA", .94), [read("AB1234YB", .999), read("AB1234XB", .999)])[0] == "AB1234YA"
+    assert _run(read("AB1234YA", .94), [read("AB1234YB", .97), read("AB1234YB", .97)])[0] == "AB1234YA"
 
 
 def test_margins_are_skipped_for_sure_and_hopeless_readings():
     for score in (.99, .5):
-        assert _run(read("AB5174YA", score), [])[1] == []
+        assert _run(read("AB1234YA", score), [])[1] == []
 
 
 def _steep(text, score, size=(60, 32)):
@@ -70,13 +70,13 @@ def _steep(text, score, size=(60, 32)):
 
 
 def test_steep_crop_is_stretched_and_read():
-    assert _steep("CE0115OA", 1.) == ("CE0115OA", [(96, 32)])
+    assert _steep("CE1234OA", 1.) == ("CE1234OA", [(96, 32)])
 
 
 def test_steep_reading_needs_high_confidence():
-    assert _steep("CE0115OA", .9)[0] == ""
+    assert _steep("CE1234OA", .9)[0] == ""
 
 
 def test_square_and_wide_crops_are_not_stretched():
-    assert _steep("CE0115OA", 1., (40, 32))[1] == []
-    assert _steep("CE0115OA", 1., (100, 32))[1] == []
+    assert _steep("CE1234OA", 1., (40, 32))[1] == []
+    assert _steep("CE1234OA", 1., (100, 32))[1] == []
