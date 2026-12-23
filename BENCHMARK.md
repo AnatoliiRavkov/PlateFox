@@ -557,4 +557,4 @@ python -m benchmarks.dashcam_tracker. 120 development clips of about 2 s, 63 rea
 | 5 | 2 | old | 37 | 4 | 42 | 133 | 32 | 51 |
 | 5 | 2 | new | 40 | 4 | 46 | 89 | 0 | 61 |
 
-Exact and wrong count the track covering the labeled box. One clip mixes two very different texts in a track with both versions. The repeat count is zero by design, because equal text continues a live track. Association does not reduce wrong texts. Latency was not measured.
+Exact and wrong count the track covering the labeled box. One clip mixes two very different texts in a track with both versions. The repeat count is zero by design, because equal text continues a live track. Association does not reduce wrong texts. Tracker.update on synthetic moving plates, old / new median ms per frame: 0.20 / 0.17 with 2 plates, 0.83 / 0.49 with 5, 6.3 / 2.5 with 15 (fewer broken tracks to compare).
