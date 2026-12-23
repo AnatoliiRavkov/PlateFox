@@ -1,5 +1,5 @@
 # Unreleased
-ua-balanced, ua-accurate and ua-auto use the larger ua-models-v2 OCR (run models download again after upgrading; about 4 MB more). It knows the letters D F G L Y Z and makes fewer mistakes. Plates seen from the side are no longer dropped, and uncertain readings are repeated with margins so tight corners do not cut the outer letters.
+ua-balanced, ua-accurate and ua-auto use the larger ua-models-v2 OCR (run models download again after upgrading; about 4 MB more). It knows the letters D F G L Y Z and makes fewer mistakes. Plates seen from the side are no longer dropped, and uncertain readings are repeated with margins so tight corners do not cut the outer letters. Plates at a steep angle (crop down to 1.3 times wider than high) are stretched and read again.
 
 New experimental profile ua-dashcam for small plates in wide road frames: a larger OCR model, road tiles, recognition_threshold=0.98 and weak_box_ocr=0.98. Its OCR weights are published as ua-models-v2 (CC BY 4.0). The recognition_threshold default is now None and still means 0.7 for every other model.
 

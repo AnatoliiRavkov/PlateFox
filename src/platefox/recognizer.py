@@ -489,6 +489,8 @@ class PlateRecognizer:
                     if other[0] and sum(other[1])/max(1, len(other[1])) >= .9:
                         predictions[j] = other
                         crops[j] = crop
+        if self._margin_retry and crops:
+            self._read_steep(crops, predictions)
         if self._margin_retry and self.rectifier.padding == 0:
             self._read_margins(frames, tasks, crops, predictions)
         if restore and crops:
@@ -559,6 +561,20 @@ class PlateRecognizer:
                 country,None,kind,d.bbox,d.corners,scores,alts,text!=raw,
                 (perf_counter()-start)*1000,crop=np.asarray(crop)[:,:,::-1].copy() if self.return_crop else None))
         return output
+
+    def _read_steep(self, crops, predictions, sure=.95):
+        """Stretch and read plates seen at a steep angle, too narrow for the ordinary pass.
+
+        Two-row plates have the same shape; on them this reading scored below 0.5.
+        """
+        steep = [j for j,crop in enumerate(crops)
+                 if not predictions[j][0] and 1.3*crop.height < crop.width <= 2.3*crop.height]
+        if not steep:
+            return
+        wide = [crops[j].resize((3*crops[j].height,crops[j].height)) for j in steep]
+        for j,p in zip(steep,self.ocr.recognize_batch(wide),strict=True):
+            if p[0] and sum(p[1])/max(1,len(p[1])) >= sure:
+                predictions[j] = p
 
     def _read_margins(self, frames, tasks, crops, predictions, low=.7, high=.98, sure=.99):
         """Reread uncertain plates with margins: tight corners may cut the outer letters.
