@@ -1,6 +1,8 @@
 # Unreleased
 Video tracks follow a plate that moves by more than its own box between frames: the same text, or similar text in a near box of similar size, continues the track. Fewer repeated events for one plate, especially at low fps.
 
+Red transit plates (transit_plates): an uncertain reading is repeated on a wider crop and on corners found by the red background, and needs two equal readings. On 286 plates in whole photos: 200 to 223 exact, 12 to 4 wrong.
+
 # PlateFox 0.3.0
 ua-balanced, ua-accurate and ua-auto use the larger ua-models-v2 OCR (run models download again after upgrading; about 4 MB more). It knows the letters D F G L Y Z and makes fewer mistakes. Plates seen from the side are no longer dropped, and uncertain readings are repeated with margins so tight corners do not cut the outer letters. Plates at a steep angle (crop down to 1.3 times wider than high) are stretched and read again.
 

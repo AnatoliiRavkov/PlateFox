@@ -1,12 +1,14 @@
 """White-on-red transit plates (12 AB 3456): color check, inverted reading, weak boxes."""
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from PIL import Image
 
 from platefox.cli import main
+from platefox.detector import Detection
 from platefox.hub import EXTRAS, PROFILES, catalog
-from platefox.preprocessing import red_plate
+from platefox.preprocessing import flatten_plate, red_corners, red_plate
 from platefox.recognizer import PlateRecognizer
 
 
@@ -90,3 +92,42 @@ def test_unsure_transit_reading_keeps_the_ordinary_one():
 
 def test_red_plate_seen_from_the_side_is_stretched():
     assert _red("T1AB2345", .99, (60, 30))[2] == [(90, 30)]
+
+
+def _scene(points, size=(400, 200)):
+    cv2 = pytest.importorskip("cv2")
+    frame = np.full((size[1], size[0], 3), 150, np.uint8)
+    cv2.fillConvexPoly(frame, np.array(points), (60, 40, 205))  # BGR
+    return frame
+
+
+def test_corners_are_found_by_red_area():
+    points = [(100, 60), (300, 80), (300, 130), (100, 110)]
+    frame = _scene(points)
+    corners = red_corners(frame, (120, 65, 280, 125))
+    assert np.abs(corners - np.array(points)).max() < 4
+    assert np.abs(red_corners(Image.fromarray(frame[..., ::-1]), (120, 65, 280, 125)) - corners).max() < 1e-3
+    view = flatten_plate(frame, corners, .02)
+    assert view.width == round(4.6 * view.height)
+    assert red_plate(view, .85)
+
+
+def test_no_corners_without_a_red_plate():
+    assert red_corners(_scene([(0, 0), (1, 0), (0, 1)]), (120, 65, 280, 125)) is None
+
+
+@pytest.mark.parametrize(("answers", "expected"), [
+    ([("T1AB2345", .99)], "T1AB2345"),
+    ([("T1AB2346", .96), ("T1AB2345", .98), ("T1AB2345", .9), ("", 0)], "T1AB2345"),
+    ([("T1AB2346", .96), ("T1AB2345", .97), ("T7AB2345", .9), ("", 0)], "AB1234CD"),
+    ([("T1AB2345", .8), ("T1AB2345", .9), ("", 0), ("", 0)], "AB1234CD"),
+])
+def test_unsure_red_reading_needs_a_second_equal_one(answers, expected):
+    frame = _scene([(100, 60), (300, 80), (300, 130), (100, 110)])
+    queue = [(text, [score] * 8, []) for text, score in answers]
+    reader = SimpleNamespace(transit=SimpleNamespace(recognize_batch=lambda crops: [queue.pop(0) for _ in crops]))
+    predictions = [("AB1234CD", [.9] * 8, [])]
+    PlateRecognizer._read_red(reader, [crop((205, 40, 80))], predictions, [frame],
+                              [(0, Detection((120, 65, 280, 125), .8))])
+    assert predictions[0][0] == expected
+    assert not queue
