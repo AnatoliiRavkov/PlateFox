@@ -1,22 +1,21 @@
-# PlateFox 0.2.1
+# PlateFox 0.3.0
 
-PlateVision is now PlateFox. Install this preview from source in a fresh environment. The old Python imports and CLI still work. Avoid installing both distributions in one environment.
+PlateVision is now PlateFox. Install it from PyPI in a fresh environment. The old Python imports and CLI still work. Avoid installing both distributions in one environment.
 
 [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md)
 
 Experimental offline ANPR. The default synthetic profile is trained on rendered plates with a simple background. Road images and special plate classes are unverified. Do not use for unattended decisions.
 
-## Local preview
-Use the installation instructions below to build from source.
+## Local research weights
 Local AUTO.RIA checkpoints, including the UA-1995 pilot and full models, are not distributed. Examples with local paths require separately trained weights. Reported results for those models do not describe the default bundled reader.
 
 ## Installation
 
-Use a fresh 64-bit Python environment, preferably 3.12. Install from the repository root. The second command adds video and OpenCV for USB cameras, CLAHE and perspective correction.
+Use a fresh 64-bit Python environment, preferably 3.12. To install from source, run `python -m pip install .` in the repository root. The second command adds video and OpenCV for USB cameras, CLAHE and perspective correction.
 
 ~~~text
-python -m pip install .
-python -m pip install ".[video,opencv]"
+python -m pip install platefox
+python -m pip install "platefox[video,opencv]"
 platefox doctor
 platefox models verify
 ~~~
@@ -76,7 +75,7 @@ Set CAMERA_URL to a private RTSP or HTTP address. Live input keeps only the newe
 The optional nano, balanced and accurate profiles check pinned SHA256 hashes. All three read three plates in two public photos on Windows. This small integration test cannot establish road accuracy. Check the weight licenses before use. For CPU video try preprocessing="opencv" and intra_op_num_threads=2. Pillow remains the default.
 
 ~~~text
-python -m pip install ".[opencv]"
+python -m pip install "platefox[opencv]"
 platefox models download balanced
 platefox models verify balanced
 platefox doctor --model balanced

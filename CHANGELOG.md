@@ -1,4 +1,4 @@
-# Unreleased
+# PlateFox 0.3.0
 ua-balanced, ua-accurate and ua-auto use the larger ua-models-v2 OCR (run models download again after upgrading; about 4 MB more). It knows the letters D F G L Y Z and makes fewer mistakes. Plates seen from the side are no longer dropped, and uncertain readings are repeated with margins so tight corners do not cut the outer letters. Plates at a steep angle (crop down to 1.3 times wider than high) are stretched and read again.
 
 New experimental option transit_plates=True (CLI --transit-plates) reads one-row red Ukrainian transit plates (12 AB 3456 or T1 AB 2345) with any ua- profile. Off by default; the weights are a separate download, models download ua-transit (ua-models-v4, CC BY 4.0). Trained on synthetic plates. On 286 real crops of 141 plates it read 254 exactly with 4 wrong. The earlier ua-models-v3 weights read the letter T as 7 and are replaced.
