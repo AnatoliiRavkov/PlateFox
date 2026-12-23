@@ -595,15 +595,26 @@ class PlateRecognizer:
         return output
 
     def _read_red(self, crops, predictions):
-        """Read white-on-red transit plates (12 AB 3456) from inverted crops."""
+        """Read white-on-red transit plates (12 AB 3456, T1 AB 2345) from inverted crops.
+
+        An unsure reading leaves the ordinary one in place: red light can color a white plate.
+        """
         from .preprocessing import red_plate
 
         indices = [j for j,crop in enumerate(crops) if red_plate(crop)]
+        found = set()
         if indices:
-            inverted = [ImageOps.invert(crops[j].convert("RGB")) for j in indices]
-            for j,p in zip(indices,self.transit.recognize_batch(inverted),strict=True):
-                predictions[j] = p  # the ordinary readers cannot output this format
-        return set(indices)
+            views = []
+            for j in indices:
+                view = ImageOps.invert(crops[j].convert("RGB"))
+                if 1.3*view.height < view.width <= 2.3*view.height:
+                    view = view.resize((3*view.height,view.height))  # seen from the side
+                views.append(view)
+            for j,p in zip(indices,self.transit.recognize_batch(views),strict=True):
+                if p[0] and sum(p[1])/max(1,len(p[1])) >= RED_SURE:
+                    predictions[j] = p
+                    found.add(j)
+        return found
 
     def _read_steep(self, crops, predictions, sure=.95):
         """Stretch and read plates seen at a steep angle, too narrow for the ordinary pass.

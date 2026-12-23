@@ -1,9 +1,9 @@
-"""Reader for red Ukrainian transit plates: two digits, two letters, four digits (12 AB 3456).
+"""Reader for red Ukrainian transit plates: 12 AB 3456 or T1 AB 2345.
 
 No labeled red plates are available, so training plates are composed: single glyphs are cut
 from real one-line AUTO.RIA crops and moved to the transit layout. At run time the library
 inverts red crops, so white symbols become dark as on an ordinary plate. Starts from
-local/cnn-v8, writes local/transit. Glyphs for validation come from the AUTO.RIA val split.
+local/cnn-v8, writes local/transit-v2. Glyphs for validation come from the AUTO.RIA val split.
 Restarting resumes after the last finished epoch. Other models are never modified.
 
 python -m training.train_transit --sheet sheet.png   # look at composed plates
@@ -27,7 +27,8 @@ from training.train_cnn_big import BigReader, night, placement
 from training.train_cnn_hard import augment
 from training.train_cnn_letters import ALPHABET, letters_data, prepare
 
-FOLDER, LOG = Path("local/transit"), Path("local/transit.log")
+# local/transit holds the first model (ua-models-v3), which allowed only digits in the first position.
+FOLDER, LOG = Path("local/transit-v2"), Path("local/transit-v2.log")
 PARENT = Path("local/cnn-v8/state.pt")
 EPOCHS, STEPS, BATCH, LR, SEED = 8, 200, 96, 0.0008, 14
 # Centers of the eight symbols and their heights, as fractions of the plate, from a real plate.
@@ -65,7 +66,8 @@ def compose(bank, rng):
     """One transit plate, 128x24, dark ink = 1, before augmentation."""
     H, W = 48, 256
     canvas = np.zeros((H, W), np.float32) + rng.uniform(0, .22)
-    text = [*rng.integers(12, 22, 2), *rng.choice([i for i, c in enumerate(ALPHABET) if c.isalpha() and bank[i]], 2), *rng.integers(12, 22, 4)]
+    first = ALPHABET.index("T") if rng.random() < .6 else rng.integers(12, 22)
+    text = [first, rng.integers(12, 22), *rng.choice([i for i, c in enumerate(ALPHABET) if c.isalpha() and bank[i]], 2), *rng.integers(12, 22, 4)]
     tall, small, base = TALL * rng.uniform(.92, 1.08), SMALL * rng.uniform(.9, 1.12), rng.uniform(.83, .9)
     stretch = rng.uniform(.9, 1.1)
     if rng.random() < .85:   # the blue band turns light after inversion, with the flag and UA on it
@@ -100,14 +102,8 @@ def plates(bank, n, seed):
     return torch.from_numpy(np.stack([x for x, _ in made])[:, None]), torch.tensor(np.array([t for _, t in made]))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sheet", type=Path)
-    parser.add_argument("--epochs", type=int, default=EPOCHS)
-    args = parser.parse_args()
-    torch.set_num_threads(2)
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    log(time.strftime("\n%Y-%m-%d %H:%M"), "Загружаю данные...")
+def compose_all(path):
+    """Build both sets once. The AUTO.RIA crops need far more memory than training itself."""
     data, _ = load(False)
     letters = letters_data(prepare(), False)
     banks = {}
@@ -115,8 +111,29 @@ def main():
         xs = torch.cat([data[split][0][:n], letters[split][0]])[:, 0].numpy()
         banks[split] = glyphs(xs, torch.cat([data[split][1][:n], letters[split][1]]).tolist())
         log(f"символов {split}:", " ".join(f"{ALPHABET[i]}{len(v)}" for i, v in banks[split].items()))
-    train = plates(banks["train"], 24000, 1)
-    val = plates(banks["val"], 1500, 2)
+    train, val = plates(banks["train"], 24000, 1), plates(banks["val"], 1500, 2)
+    tmp = path.with_name("new.npz")
+    np.savez(tmp, train_x=train[0], train_y=train[1], val_x=val[0], val_y=val[1])
+    tmp.replace(path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sheet", type=Path)
+    parser.add_argument("--prepare", action="store_true", help="Only compose the plates and exit")
+    parser.add_argument("--epochs", type=int, default=EPOCHS)
+    args = parser.parse_args()
+    torch.set_num_threads(2)
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    log(time.strftime("\n%Y-%m-%d %H:%M"), "Загружаю данные...")
+    cache = FOLDER / "plates-2.npz"   # raise the number after changing glyphs() or compose()
+    if not cache.exists():
+        compose_all(cache)
+        log("Искусственные номера готовы.")
+        if args.prepare:
+            return
+    with np.load(cache) as saved:
+        train, val = [tuple(torch.from_numpy(saved[f"{s}_{k}"]) for k in "xy") for s in ("train", "val")]
     torch.manual_seed(5)
     hard = ((night(placement(val[0].float() / 255, 1.0), 1.0) * 255).round().to(torch.uint8), val[1])
     if args.sheet:
@@ -126,7 +143,9 @@ def main():
         return
     model = BigReader()
     model.load_state_dict(torch.load(PARENT, map_location="cpu", weights_only=True)["best"])
+    letter = model.mask[0].clone()
     model.mask = model.mask[[2, 2, 0, 0, 2, 2, 2, 2]].clone()
+    model.mask[0, ALPHABET.index("T")] = letter[ALPHABET.index("T")]   # T5 CA 1234 as well as 12 CA 1234
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.02)
     digest = hashlib.sha256(train[0].numpy().tobytes() + PARENT.read_bytes()
                             + f"{args.epochs} {STEPS} {BATCH} {LR} {SEED}".encode()).hexdigest()

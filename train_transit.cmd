@@ -1,8 +1,8 @@
 @echo off
-rem Train a small-format OCR for red Ukrainian transit plates (12 AB 3456), about 20 minutes on an idle CPU.
+rem Train a small-format OCR for red Ukrainian transit plates (12 AB 3456, T1 AB 2345), about 20 minutes on an idle CPU.
 rem Everything stays on this computer, nothing is uploaded.
 rem Safe to stop with Ctrl+C or a reboot: run again to resume after the last finished epoch.
-rem Writes local\transit and local\transit.log; other models are not modified.
+rem Writes local\transit-v2 and local\transit-v2.log; other models are not modified.
 setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
