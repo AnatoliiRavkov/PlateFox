@@ -316,3 +316,5 @@ Experimental, off by default: weak_box_ocr=0.95 also keeps a box the detector sc
 Small plates in wide frames (dashcams, road cameras): tile_size=720 with tile_roi=(0, 0.28, 1, 0.94) searches the whole frame once and adds overlapping tiles only inside that area, given as left, top, right, bottom fractions of the frame. Set the area for your own camera. It is slower than a single pass and finds more plates, but small plates are also misread more often.
 
 Profile ua-dashcam bundles this for dashcams: a larger OCR (ua-models-v2, CC BY 4.0), tile_size=720, tile_roi=(0, 0.28, 1, 0.94) and recognition_threshold=0.98; explicit arguments override the presets. On 69 plates from later trips of the camera it was tuned on: 48 exact, 3 wrong, about 61 ms per 1080p frame on two CPU threads. One camera only. `platefox models download ua-dashcam`, then `PlateRecognizer(model="ua-dashcam")`.
+
+Red Ukrainian transit plates (experimental): `platefox models download ua-transit`, then `PlateRecognizer(model="ua-auto", transit_plates=True)`. Trained on synthetic plates, accuracy on real ones is unknown.

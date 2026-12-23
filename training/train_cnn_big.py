@@ -121,6 +121,8 @@ def night(pixels, chance=0.65):
     """Dashcam look in the photo domain (ink dark), then the library normalization."""
     out = pixels.clone()
     chosen = torch.nonzero(torch.rand(len(pixels)) < chance).flatten()
+    if not len(chosen):  # split() of an empty tensor still yields one empty part
+        return out
     ys = torch.linspace(-1, 1, 24).view(1, 1, 24, 1)
     xs = torch.linspace(-1, 1, 128).view(1, 1, 1, 128)
     for part in chosen.split(12):

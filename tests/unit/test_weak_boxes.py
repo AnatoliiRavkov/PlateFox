@@ -12,10 +12,10 @@ def _reader(confidences):
 
     def predict(frames, groups, start):
         calls.append([d.bbox for d in groups[0]])
-        return [[SimpleNamespace(recognition_confidence=c, bbox=d.bbox)
+        return [[SimpleNamespace(recognition_confidence=c, bbox=d.bbox, plate_type=None)
                  for d, c in zip(groups[0], confidences, strict=False)]]
 
-    return SimpleNamespace(threshold=0.7, weak_box_ocr=0.95, _predict=predict), calls
+    return SimpleNamespace(threshold=0.7, weak_box_ocr=0.95, transit=None, _predict=predict), calls
 
 
 def test_weak_box_kept_only_on_confident_ocr_and_without_overlap():

@@ -1,0 +1,70 @@
+"""White-on-red transit plates (12 AB 3456): color check, inverted reading, weak boxes."""
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image
+
+from platefox.cli import main
+from platefox.hub import EXTRAS, PROFILES, catalog
+from platefox.preprocessing import red_plate
+from platefox.recognizer import PlateRecognizer
+
+
+def crop(color, size=(120, 30)):
+    return Image.new("RGB", size, color)
+
+
+@pytest.mark.parametrize(("color", "expected"), [
+    ((205, 40, 80), True), ((90, 20, 30), True), ((230, 230, 230), False),
+    ((240, 200, 60), False), ((40, 60, 160), False), ((25, 10, 10), False)])
+def test_red_background(color, expected):
+    assert red_plate(crop(color)) is expected
+
+
+def test_small_red_area_is_not_a_transit_plate():
+    image = crop((230, 230, 230))
+    image.paste((205, 40, 80), (0, 0, 30, 30))
+    assert not red_plate(image)
+
+
+def test_only_red_crops_go_to_the_transit_reader_inverted():
+    seen = []
+
+    def recognize_batch(crops):
+        seen.extend(c.getpixel((0, 0)) for c in crops)
+        return [("12AB3456", [.99] * 8, [])] * len(crops)
+
+    reader = SimpleNamespace(transit=SimpleNamespace(recognize_batch=recognize_batch))
+    predictions = [("AB1234CD", [.9] * 8, []), ("", [], [])]
+    red = PlateRecognizer._read_red(reader, [crop((230, 230, 230)), crop((205, 40, 80))], predictions)
+    assert red == {1}
+    assert seen == [(50, 215, 175)]
+    assert [p[0] for p in predictions] == ["AB1234CD", "12AB3456"]
+
+
+def test_ordinary_ocr_manifest_is_refused(tmp_path):
+    pytest.importorskip("cv2")
+    with pytest.raises((ValueError, OSError)):
+        PlateRecognizer(transit_manifest=tmp_path / "missing.json")
+
+def test_transit_weights_are_a_separate_download(capsys):
+    assert EXTRAS == {"ua-transit": ("transit",)}
+    assert not any("transit" in roles for roles in PROFILES.values())
+    cfg = catalog("ua-transit")["transit"]
+    assert cfg["slots"] == "DDLLDDDD" and cfg["license"] == "CC-BY-4.0"
+    assert cfg["source"].endswith("/ua-models-v3/platefox-ua-transit-v1.onnx")
+    main(["models", "list"])
+    assert "ua-transit" in capsys.readouterr().out
+
+
+def test_transit_plates_need_the_opencv_pipeline(tmp_path):
+    with pytest.raises(ValueError, match="transit_plates"):
+        PlateRecognizer(transit_plates=True, model_dir=tmp_path, offline=True)
+
+
+def test_missing_transit_weights_are_not_downloaded_silently(tmp_path, monkeypatch):
+    from platefox.model_manager import ModelManager
+
+    monkeypatch.setattr("platefox.model_manager.urlopen", lambda *a, **kw: pytest.fail("Unexpected network"))
+    with pytest.raises(FileNotFoundError):
+        ModelManager(tmp_path).install_profile("ua-transit")

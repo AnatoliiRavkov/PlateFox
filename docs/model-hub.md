@@ -10,8 +10,11 @@ PlateFox supports pinned Ukrainian profiles. The wheel includes manifests only. 
 | ua-auto | 6079583 | Compare modern and 1995 single-line formats |
 | ua-1995 | 1296724 | Five digits and two letters |
 | ua-dashcam | 5410002 | Experimental: small single-line plates in wide road and dashcam frames |
+| ua-transit | 4782859 | Experimental add-on for the profiles above: red transit plates. Not a model on its own |
 
 ua-dashcam presets tile_size=720, tile_roi=(0, 0.28, 1, 0.94) recognition_threshold=0.98 and weak_box_ocr=0.98; explicit arguments override them. Its OCR comes from the release [ua-models-v2](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v2) (CC BY 4.0, same terms and NOTICE.txt rule), the detector from ua-models-v1. Tuned on 63 readable plates from one camera; on 69 plates from later trips it read 48 exactly with 3 wrong (ua-balanced: 18 and 11). See BENCHMARK.md.
+
+Red transit plates (two digits, two letters, four digits): run `platefox models download ua-transit`, then use `PlateRecognizer(model="ua-auto", transit_plates=True)` or `--transit-plates`. The weights come from [ua-models-v3](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v3) (CC BY 4.0). Results have plate_type "transit". The reader was trained on synthetic plates and checked on a single real photo, so its accuracy is unknown; the detector was not trained on red plates and may miss small ones.
 
 Names describe processing modes. They do not guarantee relative accuracy. The existing nano, balanced and accurate names still refer to third-party models. The default stays synthetic.
 

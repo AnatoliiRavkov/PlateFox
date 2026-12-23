@@ -151,3 +151,10 @@ def plate_features(im):
     """Return spatial ink density and vertical edge features."""
     x = np.asarray(im.convert("L").resize((64, 12)), np.float32)/255
     return np.r_[x.mean(0), x.mean(1), np.abs(np.diff(x, axis=1)).mean(1)]
+
+
+def red_plate(crop, share=.4):
+    """True if most of the crop is saturated red: the background of a transit plate."""
+    a = np.asarray(crop if crop.mode == "RGB" else crop.convert("RGB")).astype(np.int16)
+    red, other = a[:, :, 0], np.maximum(a[:, :, 1], a[:, :, 2])
+    return bool(((red - other > 30) & (red - other > .25 * red)).mean() >= share)

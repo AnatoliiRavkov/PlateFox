@@ -10,7 +10,7 @@ import onnxruntime as ort
 
 from . import PlateRecognizer, __version__
 from .benchmark import measure
-from .hub import PROFILES, catalog
+from .hub import PACKAGES, catalog
 from .model_manager import BUILTIN, ModelManager
 from .preprocessing import read
 from .stream import video
@@ -59,6 +59,7 @@ def main(argv=None):
         ua.add_argument("--ua-sequence",action="store_true",help="Read a whole standard UA row without character segmentation")
         p.add_argument("--recover",action="store_true",help="Retry empty frames with exposure correction, deblurring and tiles")
         p.add_argument("--ua-cyrillic",action="store_true",help="Try Cyrillic lower pair on compact numeric-first plates")
+        p.add_argument("--transit-plates",action="store_true",help="Also read red UA transit plates (experimental, needs models download ua-transit)")
         p.add_argument("--threads",type=int,default=1)
         if name in ("recognize","video","stream"):
             p.add_argument("source")
@@ -81,27 +82,27 @@ def main(argv=None):
     p.add_argument("--trust-first-download",action="store_true",help=argparse.SUPPRESS)
     p.add_argument("--from-dir",type=Path,help="Import pinned PlateFox weights from local files")
     p.add_argument("action",choices=["list","download","verify","info","clear"])
-    p.add_argument("profile",nargs="?",default="synthetic",choices=["nano","balanced","accurate","synthetic",*PROFILES])
+    p.add_argument("profile",nargs="?",default="synthetic",choices=["nano","balanced","accurate","synthetic",*PACKAGES])
     a = parser.parse_args(argv)
     if a.cmd=="models":
         manager = ModelManager(a.model_dir,auto_download=a.action=="download")
         if a.action=="list":
             print("synthetic (bundled), nano, balanced, accurate (external)")
-            for name in PROFILES:
+            for name in PACKAGES:
                 parts = catalog(name).values()
                 pending = any(c["license"]=="LicenseRef-Pending" for c in parts)
                 print(name, sum(c["bytes"] for c in parts), "bytes", *["(weights not published)"]*pending)
             return
         if a.action=="clear" and a.profile=="synthetic":
             parser.error("Bundled assets are read-only. Specify a cached profile.")
-        if a.from_dir and (a.action!="download" or a.profile not in PROFILES):
+        if a.from_dir and (a.action!="download" or a.profile not in PACKAGES):
             parser.error("--from-dir requires download and a PlateFox UA profile")
-        if a.profile in PROFILES:
+        if a.profile in PACKAGES:
             if a.action=="info":
                 print(json.dumps(catalog(a.profile),indent=2))
                 return
             if a.action=="clear":
-                paths=[manager.root/a.profile/(role+".json") for role in PROFILES[a.profile]]
+                paths=[manager.root/a.profile/(role+".json") for role in PACKAGES[a.profile]]
                 paths=[path for path in paths if path.is_file()]
             else:
                 paths=list(manager.install_profile(a.profile,a.from_dir).values())
@@ -109,7 +110,7 @@ def main(argv=None):
             paths = [BUILTIN/"region.json",BUILTIN/"glyph.json"] if a.profile=="synthetic" else manager.upstream(a.profile,a.trust_first_download)
         for path in paths:
             if a.action=="clear":
-                if a.profile in PROFILES:
+                if a.profile in PACKAGES:
                     cfg = catalog(a.profile)[path.stem]
                 else:
                     cfg = json.loads(path.read_text())
@@ -136,7 +137,7 @@ def main(argv=None):
                          ua_1995_manifest=a.ua_1995_manifest,
                          refine_corners=a.refine_corners,multiscale=a.multiscale,
                          corner_model=a.corner_model,
-                         recover=a.recover,
+                         recover=a.recover,transit_plates=a.transit_plates,
                          model_dir=a.model_dir,
                          preprocessing=a.preprocessing,intra_op_num_threads=a.threads,ua_stacked=a.ua_stacked,
                          return_crop=bool(getattr(a,"crops",None))) as r:
@@ -149,6 +150,8 @@ def main(argv=None):
             nets=[r.detector.net,r.ocr.net,r.compact_net,r.field_net]
             if r.ocr.legacy:
                 nets.append(r.ocr.legacy.net)
+            if r.transit:
+                nets.append(r.transit.net)
             for net in nets:
                 if net is None:
                     continue
