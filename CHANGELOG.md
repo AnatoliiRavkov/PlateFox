@@ -1,4 +1,4 @@
-# Unreleased
+# PlateFox 0.3.1
 Video tracks follow a plate that moves by more than its own box between frames: the same text, or similar text in a near box of similar size, continues the track. Fewer repeated events for one plate, especially at low fps.
 
 Red transit plates (transit_plates): an uncertain reading is repeated on a wider crop and on corners found by the red background, and needs two equal readings. New ua-models-v5 weights are trained on 25092 real plates (run models download ua-transit again), and dark or pale red plates are no longer skipped. On 2074 real crops not used for training: 1538 to 1956 exact, 40 to 13 wrong. On 286 plates in whole photos: 200 to 254 exact, 12 to 2 wrong.
