@@ -611,7 +611,8 @@ class PlateRecognizer:
         def score(p):
             return sum(p[1])/max(1,len(p[1]))
 
-        indices = [j for j,crop in enumerate(crops) if red_plate(crop)]
+        # A loose check: dark and pale photos count, the reader itself rejects ordinary plates.
+        indices = [j for j,crop in enumerate(crops) if red_plate(crop,.25,8,.08)]
         found = set()
         if not indices:
             return found

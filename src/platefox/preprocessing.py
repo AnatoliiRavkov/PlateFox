@@ -153,12 +153,15 @@ def plate_features(im):
     return np.r_[x.mean(0), x.mean(1), np.abs(np.diff(x, axis=1)).mean(1)]
 
 
-def red_plate(crop, share=.4):
-    """True if most of the crop is saturated red, not yellow or orange: a transit plate background."""
+def red_plate(crop, share=.4, gap=30, part=.25):
+    """True if enough of the crop is red, not yellow or orange: a transit plate background.
+
+    The defaults want saturated red. Lower gap and part also accept dark and pale photos.
+    """
     a = np.asarray(crop if crop.mode == "RGB" else crop.convert("RGB")).astype(np.int16)
     red, other = a[:, :, 0], np.maximum(a[:, :, 1], a[:, :, 2])
     green, blue = a[:, :, 1], a[:, :, 2]
-    return bool(((red - other > 30) & (red - other > .25 * red) & (green - blue < .35 * (red - blue))).mean() >= share)
+    return bool(((red - other > gap) & (red - other > part * red) & (green - blue < .35 * (red - blue))).mean() >= share)
 
 
 def red_corners(frame, box):

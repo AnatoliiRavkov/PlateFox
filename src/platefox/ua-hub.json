@@ -220,12 +220,12 @@
   },
   "transit": {
     "alphabet": "ABCEHIKMOPTX0123456789DFGLYZ",
-    "best_epoch": 3,
+    "best_epoch": 7,
     "bytes": 4782859,
     "color": "GRAY",
-    "dataset": "AUTO.RIA Numberplate OCR UA Dataset, Copyright 2018-2025 ARS Online OU. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Filtered and rectified. Single symbols were cut out and composed into synthetic red transit plates; fine-tuned from the ua-models-v2 OCR. https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip Glyphs moved to the transit plate layout.",
+    "dataset": "AUTO.RIA Numberplate OCR UA-transit Dataset, Copyright 2024 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-transit-2024-04-04.zip , and AUTO.RIA Numberplate OCR UA Dataset, Copyright 2018-2025 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip . CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Real transit plates were inverted and resized; single symbols of ordinary plates were composed into synthetic transit plates. Fine-tuned from the ua-models-v4 transit OCR.",
     "decoder": "ua_cnn",
-    "file": "platefox-ua-transit-v2.onnx",
+    "file": "platefox-ua-transit-v3.onnx",
     "format": "probabilities",
     "input": "image",
     "layout": "NCHW",
@@ -237,17 +237,17 @@
     "preprocessing": "sequence_tensor",
     "scale": 0.00392156862745098,
     "schema": 1,
-    "seed": 14,
-    "sha256": "9e6f55ca478f48b734e5481aab248da677f499efd09f6de63fdb10591608dad5",
+    "seed": 15,
+    "sha256": "86af63808fd45c87246e2b4a3aef598a6f304e45e27c4a00e0d0c8c1c2e67cb9",
     "size": [
       128,
       24
     ],
     "slots": "DDLLDDDD",
-    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v4/platefox-ua-transit-v2.onnx",
-    "train_count": 24000,
-    "training_source": "training/train_transit.py",
-    "version": "2",
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v5/platefox-ua-transit-v3.onnx",
+    "train_count": 25092,
+    "training_source": "training/train_transit_real.py",
+    "version": "3",
     "views": 5
   }
 }

@@ -26,7 +26,7 @@ PROFILES = [n for n in ALL_PROFILES  # only published weights
             if all(c["license"] != "LicenseRef-Pending" for c in catalog(n).values())]
 RELEASES = ["https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v1/",
             "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v2/",
-            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v4/"]
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v5/"]
 
 
 def main():
