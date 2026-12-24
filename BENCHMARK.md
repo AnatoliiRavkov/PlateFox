@@ -571,3 +571,19 @@ Now a transit reading below 0.98 is repeated on a crop with a 6% margin and on t
 | all 286 | 200 / 12 / 74 | 223 / 4 / 59 |
 
 No transit answers on the 433 other boxes or elsewhere on these photos, before and after. On 360 dashcam frames all texts are identical and there are no transit answers. Time per photo, 2 threads, two processes in parallel: median 135 and 120 ms (noise), P95 323 and 452 ms. Labels were made by eye by the assistant. Half B is not a new dataset: earlier code fixes used photos from both halves, and the detector was trained on this archive.
+
+## ua-models-v4 on the AUTO.RIA transit test split, 2026-12-24
+autoriaNumberplateOcrUa-transit-2024-04-04.zip (CC BY 4.0, Copyright 2024 ARS Online OU), test split: 2074 real one-row crops, 2030 texts, labels by RIA. New to the project: the reader was trained on composed plates only. Exact / wrong: any confidence 1877 (90.5%) / 196; >= 0.95 1815 (87.5%) / 50; >= 0.98 1710 (82.4%) / 13. The red background check rejects 359 of 2074 (dark, pale or blue-tinted photos), so check plus >= 0.95 gives 1538 (74.2%) / 40. Crops only, no detection. From now on this split is for final checks only: tune on val.
+
+## Transit reader trained on real plates, 2026-12-24 (published as ua-models-v5)
+local/transit-v5: fine-tuned from local/transit-v2 on 25092 real plates of the RIA UA-transit train split plus composed ones, epoch 7 of 8 chosen on real val. Texts found in val, test or our labeled photos were removed (928 plates). The red background check is now loose for detected plates (share 0.25, gap 8, part 0.08), strict as before for weak boxes. It was chosen on val and 36098 ordinary RIA training crops: about 98.7% of red and 2.2% of ordinary plates pass.
+
+RIA transit test split, 2074 crops, one run after all choices, exact / wrong at confidence >= 0.95:
+
+| Reader | no color check | strict check | loose check |
+|-|-|-|-|
+| ua-models-v4 | 1815 / 50 | 1538 / 40 (as in 0.3.0) | 1778 / 49 |
+| ua-models-v5 | 1999 / 13 | 1672 / 10 | 1956 / 13 (94.3%) |
+
+Val, 2066 crops, >= 0.95, no color check: v4 1779 / 60, v5 1986 / 17. Ordinary plates answered at >= 0.95: 0 of 984 reddish and 0 of 600 random other ones, both readers.
+Whole photos (286 red plates, seen in earlier work, not independent): v4 with corner retries 223 / 4 / 59 exact / wrong / none; v5 strict 251 / 2 / 33; v5 loose 254 / 2 / 30. Nine transit answers differ from or lack a label; viewed by eye, all are on red plates: 2 wrong ones already counted, 7 unlabeled or marked unreadable, text not verified. 360 dashcam frames: no transit answers, texts equal with both checks. Time per photo, two processes: median 145 and 135 ms, P95 499 and 443 ms (noise).

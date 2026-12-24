@@ -188,3 +188,6 @@ platefox-ua-transit-v1.onnx (SHA256 fe7cc877e053b2b4d7a5a3ea218e6e38c864cade9614
 
 ### ua-models-v4, 2026-12-23
 platefox-ua-transit-v2.onnx (SHA256 9e6f55ca478f48b734e5481aab248da677f499efd09f6de63fdb10591608dad5), replaces the ua-models-v3 transit reader, which could not output the first letter T. Same script and sources as v3: training/train_transit.py, fine-tuned from the ua-models-v2 OCR on synthetic plates composed from symbols of the 2025 AUTO.RIA OCR archive (CC BY 4.0, ARS Online OU). Real red plates from the AUTO.RIA Numberplate Dataset 2026-01-13 (CC BY 4.0) were used only for testing. Owner chose CC BY 4.0. NOTICE.txt in the release.
+
+### ua-models-v5, 2026-12-24
+platefox-ua-transit-v3.onnx (SHA256 86af63808fd45c87246e2b4a3aef598a6f304e45e27c4a00e0d0c8c1c2e67cb9), replaces the ua-models-v4 transit reader. training/train_transit_real.py, fine-tuned from it on 25092 real plates of the train split of the AUTO.RIA Numberplate OCR UA-transit Dataset 2024-04-04 (CC BY 4.0, Copyright 2024 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-transit-2024-04-04.zip) and on the synthetic plates of v4. Epoch chosen on its val split; the test split and all texts found in val or test were kept out of training. Owner chose CC BY 4.0. NOTICE.txt in the release.

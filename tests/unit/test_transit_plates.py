@@ -23,6 +23,19 @@ def test_red_background(color, expected):
     assert red_plate(crop(color)) is expected
 
 
+@pytest.mark.parametrize(("color", "expected"), [
+    ((60, 45, 48), True), ((200, 165, 172), True), ((230, 230, 230), False),
+    ((240, 200, 60), False), ((235, 150, 40), False), ((40, 60, 160), False)])
+def test_loose_red_check_accepts_dark_and_pale_plates(color, expected):
+    assert not red_plate(crop(color))
+    assert red_plate(crop(color), .25, 8, .08) is expected
+    seen = []
+    reader = SimpleNamespace(transit=SimpleNamespace(
+        recognize_batch=lambda crops: seen.extend(crops) or [("12AB3456", [.99] * 8, [])] * len(crops)))
+    assert bool(PlateRecognizer._read_red(reader, [crop(color)], [("", [], [])])) is expected
+    assert bool(seen) is expected
+
+
 def test_small_red_area_is_not_a_transit_plate():
     image = crop((230, 230, 230))
     image.paste((205, 40, 80), (0, 0, 30, 30))
@@ -54,7 +67,7 @@ def test_transit_weights_are_a_separate_download(capsys):
     assert not any("transit" in roles for roles in PROFILES.values())
     cfg = catalog("ua-transit")["transit"]
     assert cfg["slots"] == "DDLLDDDD" and cfg["license"] == "CC-BY-4.0"
-    assert cfg["source"].endswith("/ua-models-v4/platefox-ua-transit-v2.onnx")
+    assert cfg["source"].endswith("/ua-models-v5/platefox-ua-transit-v3.onnx")
     main(["models", "list"])
     assert "ua-transit" in capsys.readouterr().out
 
