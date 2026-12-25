@@ -1,3 +1,6 @@
+# Unreleased
+ua-balanced and ua-auto use a larger plate detector (ua-models-v6, trained on the CC BY 4.0 AUTO.RIA archive only). With ua-balanced, on previously used data: 101 to 124 of 157 plates found on WOG night frames, 50 to 56 of 132 dashcam plates read exactly (wrong 6 to 8). One frame takes about twice as long. Run models download again after upgrading (about 4.5 MB more). ua-nano, ua-accurate, ua-1995 and ua-dashcam keep the small detector.
+
 # PlateFox 0.3.1
 Video tracks follow a plate that moves by more than its own box between frames: the same text, or similar text in a near box of similar size, continues the track. Fewer repeated events for one plate, especially at low fps.
 

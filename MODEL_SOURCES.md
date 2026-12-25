@@ -191,3 +191,7 @@ platefox-ua-transit-v2.onnx (SHA256 9e6f55ca478f48b734e5481aab248da677f499efd09f
 
 ### ua-models-v5, 2026-12-24
 platefox-ua-transit-v3.onnx (SHA256 86af63808fd45c87246e2b4a3aef598a6f304e45e27c4a00e0d0c8c1c2e67cb9), replaces the ua-models-v4 transit reader. training/train_transit_real.py, fine-tuned from it on 25092 real plates of the train split of the AUTO.RIA Numberplate OCR UA-transit Dataset 2024-04-04 (CC BY 4.0, Copyright 2024 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-transit-2024-04-04.zip) and on the synthetic plates of v4. Epoch chosen on its val split; the test split and all texts found in val or test were kept out of training. Owner chose CC BY 4.0. NOTICE.txt in the release.
+
+### ua-models-v6, 2026-12-25
+
+platefox-ua-detector-large-v1.onnx (SHA256 32e5014cfb4bd974377394345e61e9440884a0b61e442c0b2de1ac476648ca44), plate detector of ua-balanced and ua-auto. training/train_detector_large.py, grown from the ua-models-v1 detector and trained on the train split of the AUTO.RIA Numberplate Dataset 2026-01-13 (CC BY 4.0, Copyright 2018-2025 ARS Online OU, low-light part contributed by Oleksandr Reikin). Epoch and score shift chosen on its val split. Frames of the newer 2026-06-04 archive, which has no license file, were used only for a local comparison, not for training. Owner approved the release under CC BY 4.0. NOTICE.txt in the release.

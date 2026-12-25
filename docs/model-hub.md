@@ -1,20 +1,22 @@
 # PlateFox Model Hub
 
-PlateFox supports pinned Ukrainian profiles. The wheel includes manifests only. The weights are published as the GitHub release [ua-models-v1](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v1) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Copyright 2026 PlateFox contributors. They were trained only on the AUTO.RIA Numberplate datasets, Copyright 2018-2025 ARS Online OU, CC BY 4.0, including the low-light set contributed by Oleksandr Reikin (WOG). When you redistribute the weights, keep NOTICE.txt from the release and credit these sources. The code stays MIT. Install the OpenCV extra. `models download` fetches over HTTPS and checks SHA256; `--from-dir` imports the same files without network access.
+PlateFox supports pinned Ukrainian profiles. The wheel includes manifests only. The weights are published as the GitHub release [ua-models-v1](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v1) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Copyright 2026 PlateFox contributors. They were trained only on the AUTO.RIA Numberplate datasets, Copyright 2018-2025 ARS Online OU, CC BY 4.0, including the low-light set contributed by Oleksandr Reikin (WOG). When you redistribute the weights, keep NOTICE.txt from the release and credit these sources. The code stays MIT. Install the OpenCV extra. `models download` fetches over HTTPS and checks SHA256; `--from-dir` imports the same files without network access. It needs every file of the profile in one folder, so put the files of the releases it uses together.
 
 | Profile | Size, bytes | Intended use |
 |---|---:|---|
 | ua-nano | 1296812 | Modern single-line plates, one OCR view |
-| ua-balanced | 5410002 | Modern single-line plates, larger OCR (ua-models-v2) with extra views |
+| ua-balanced | 9311745 | Modern single-line plates, larger detector (ua-models-v6) and OCR (ua-models-v2) with extra views |
 | ua-accurate | 6749340 | Modern and compact layouts with field and row retries |
-| ua-auto | 6079583 | Compare modern and 1995 single-line formats |
+| ua-auto | 9981326 | Compare modern and 1995 single-line formats |
 | ua-1995 | 1296724 | Five digits and two letters |
 | ua-dashcam | 5410002 | Experimental: small single-line plates in wide road and dashcam frames |
 | ua-transit | 4782859 | Experimental add-on for the profiles above: red transit plates. Not a model on its own |
 
 ua-dashcam presets tile_size=720, tile_roi=(0, 0.28, 1, 0.94) recognition_threshold=0.98 and weak_box_ocr=0.98; explicit arguments override them. Its OCR comes from the release [ua-models-v2](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v2) (CC BY 4.0, same terms and NOTICE.txt rule), the detector from ua-models-v1. Tuned on 63 readable plates from one camera; on 69 plates from later trips it read 48 exactly with 3 wrong (ua-balanced: 18 and 11). See BENCHMARK.md.
 
-Red transit plates (12 AB 3456 or T1 AB 2345, one row): run `platefox models download ua-transit`, then use `PlateRecognizer(model="ua-auto", transit_plates=True)` or `--transit-plates`. The weights come from [ua-models-v5](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v5) (CC BY 4.0). Do not use ua-models-v3: it reads the first letter T as 7. Results have plate_type "transit". The reader was trained on real and synthetic plates. On 2074 real crops of the AUTO.RIA transit test split, not used for training, it read 1956 exactly with 13 wrong (0.3.0: 1538 and 40); on 286 plates in whole photos ua-balanced returned 254 exact and 2 wrong (0.3.0: 200 and 12). Three-row motorcycle plates are not supported. See BENCHMARK.md.
+ua-balanced and ua-auto use a larger plate detector from [ua-models-v6](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v6) (CC BY 4.0, same terms and NOTICE.txt rule). It finds more plates, mostly at night and far away, but one frame takes about twice as long. For speed use ua-nano, which keeps the small detector. ua-accurate and ua-dashcam also keep it, because the larger one gave them no clear gain; ua-1995 was not measured with it. See BENCHMARK.md.
+
+Red transit plates (12 AB 3456 or T1 AB 2345, one row): run `platefox models download ua-transit`, then use `PlateRecognizer(model="ua-auto", transit_plates=True)` or `--transit-plates`. The weights come from [ua-models-v5](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v5) (CC BY 4.0). Do not use ua-models-v3: it reads the first letter T as 7. Results have plate_type "transit". The reader was trained on real and synthetic plates. On 2074 real crops of the AUTO.RIA transit test split, not used for training, it read 1956 exactly with 13 wrong (0.3.0: 1538 and 40); on 286 plates in whole photos ua-balanced returned 263 exact and 3 wrong (0.3.0: 200 and 12). Three-row motorcycle plates are not supported. See BENCHMARK.md.
 
 Names describe processing modes. They do not guarantee relative accuracy. The existing nano, balanced and accurate names still refer to third-party models. The default stays synthetic.
 
@@ -23,7 +25,7 @@ python -m pip install "platefox[opencv]"
 platefox models list
 platefox models info ua-auto
 platefox models download ua-auto
-platefox models download ua-auto --from-dir path/to/ua-models-v1
+platefox models download ua-auto --from-dir path/to/folder
 platefox models verify ua-auto
 platefox doctor --model ua-auto
 ~~~

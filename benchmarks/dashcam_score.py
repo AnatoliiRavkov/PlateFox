@@ -29,7 +29,7 @@ CONFIGS = {
     "balanced-tile960": {"model": "ua-balanced", "tile_size": 960},
     "balanced-road720": {"model": "ua-balanced", "tile_size": 720, "tile_roi": (0, .28, 1, .94)},
     "dashcam": {"model": "ua-dashcam"},
-    "v7-road-roi": {"detector_manifest": "local/hub-installed/ua-balanced/detector.json", "preprocessing": "opencv",
+    "v7-road-roi": {"detector_manifest": "local/hub-installed/ua-dashcam/detector.json", "preprocessing": "opencv",
                     "ocr_manifest": "local/cnn-v7-road/ocr-perspective.json", "tile_size": 720,
                     "tile_roi": (0, .28, 1, .94), "recognition_threshold": .93},
     "balanced-tile640": {"model": "ua-balanced", "tile_size": 640},
@@ -87,7 +87,7 @@ def compare_ocr(manifests, split="dev"):
     """OCR alone on hand-drawn boxes: separates reading errors from missed plates."""
     from platefox.model_manager import ModelManager
 
-    detector = ModelManager("local/hub-installed", True, False).install_profile("ua-balanced")["detector"]
+    detector = ModelManager("local/hub-installed", True, False).install_profile("ua-dashcam")["detector"]
     rows, lines = load(split), []
     for manifest in manifests:
         c = Counter()
