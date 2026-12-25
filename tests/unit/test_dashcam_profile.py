@@ -23,6 +23,13 @@ def test_profiles_with_the_larger_ocr():
     assert PROFILES["ua-nano"] == ("detector", "modern")
 
 
+def test_profiles_with_the_larger_detector():
+    assert [n for n, roles in PROFILES.items() if "detector-large" in roles] == ["ua-balanced", "ua-auto"]
+    assert all(("detector" in roles) != ("detector-large" in roles) for roles in PROFILES.values())
+    cfg = catalog("ua-balanced")["detector-large"]
+    assert cfg["license"] == "CC-BY-4.0" and cfg["source"].endswith("/ua-models-v6/platefox-ua-detector-large-v1.onnx")
+
+
 def test_unpublished_weights_are_never_downloaded(tmp_path, monkeypatch, capsys):
     cfg = catalog("ua-dashcam")["road"]
     if cfg["license"] != "LicenseRef-Pending":

@@ -73,6 +73,44 @@
     "training_source": "training/train_detector.py",
     "version": "1"
   },
+  "detector-large": {
+    "alphabet": "",
+    "best_epoch": 26,
+    "bytes": 4528886,
+    "cache_sha256": "3aba23039dfe8d58119ee6f2d3e2a004887f5e0d63b886b02bb7e9a53a59dc9e",
+    "color": "GRAY",
+    "dataset": "AUTO.RIA Numberplate Dataset. Copyright 2018-2025 ARS Online OU, low-light contribution by Oleksandr Reikin (WOG). CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Grayscale crops and transformed annotations. https://nomeroff.net.ua/datasets/autoriaNumberplateDataset-2026-01-13.zip",
+    "decoder": "end2end",
+    "file": "platefox-ua-detector-large-v1.onnx",
+    "format": "xyxy_score_tl_tr_br_bl",
+    "frames": {
+      "test_wog": 156,
+      "train": 15944,
+      "val": 2162
+    },
+    "input": "image",
+    "layout": "NCHW",
+    "license": "CC-BY-4.0",
+    "low_light_aug": true,
+    "network": "Large m",
+    "original_threshold": 0.41240549087524414,
+    "outputs": [
+      "detections"
+    ],
+    "parent_sha256": "48c616dd588f3bbfa8b393fdd4952c03df5aae1d2e914507e8327fe294e2ef82",
+    "pilot": false,
+    "scale": 0.00392156862745098,
+    "schema": 1,
+    "seed": 97,
+    "sha256": "32e5014cfb4bd974377394345e61e9440884a0b61e442c0b2de1ac476648ca44",
+    "size": [
+      512,
+      512
+    ],
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v6/platefox-ua-detector-large-v1.onnx",
+    "training_source": "training/train_detector_large.py",
+    "version": "1"
+  },
   "fields": {
     "alphabet": "ABCEHIKMOPTX0123456789",
     "archive_index_sha256": "d62d529fda1111717427d7af8fefbab0d785d754faac8ea71744e064b4447b97",

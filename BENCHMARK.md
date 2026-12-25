@@ -587,3 +587,37 @@ RIA transit test split, 2074 crops, one run after all choices, exact / wrong at 
 
 Val, 2066 crops, >= 0.95, no color check: v4 1779 / 60, v5 1986 / 17. Ordinary plates answered at >= 0.95: 0 of 984 reddish and 0 of 600 random other ones, both readers.
 Whole photos (286 red plates, seen in earlier work, not independent): v4 with corner retries 223 / 4 / 59 exact / wrong / none; v5 strict 251 / 2 / 33; v5 loose 254 / 2 / 30. Nine transit answers differ from or lack a label; viewed by eye, all are on red plates: 2 wrong ones already counted, 7 unlabeled or marked unreadable, text not verified. 360 dashcam frames: no transit answers, texts equal with both checks. Time per photo, two processes: median 145 and 135 ms, P95 499 and 443 ms (noise).
+
+## Detector fine-tuned on the 2026-06-04 archive, 2026-12-25 (local, rejected)
+Same 154k-parameter network. "Last" is epoch 16, "mean" is the average of parent and last weights. PyTorch, IoU 0.5, labels found.
+Thresholds are set per model so that every column has the same number of extra boxes. Threshold and model comparison used these same splits, so they are not an independent test.
+
+| Split | Extra boxes | Current | Last | Mean |
+|---|---:|---:|---:|---:|
+| old val, 1501 labels | 78 | 1166 | 1004 | 1095 |
+| old val | 157 | 1291 | 1196 | 1275 |
+| old val | 314 | 1370 | 1348 | 1371 |
+| new val, 491 labels | 27 | 234 | 198 | 203 |
+| new val | 54 | 289 | 289 | 297 |
+| new val | 108 | 315 | 330 | 330 |
+
+At the working threshold 0.4 on old val: 1290 found / 157 extra (current), 1337 / 296 (last), 1333 / 219 (mean). Best F1: 0.8766, 0.8580, 0.8732.
+
+## Larger detector (size m, 1127k parameters), 2026-12-25 (local, not published)
+Trained by the owner with train_detector_large.cmd on the CC BY 4.0 archive only; epoch 26 of 26 was best, so longer training might still help a little. Labels found at equal extra boxes, current to new: val 1291 to 1327 of 1501 (157 extra; val chose the epoch), frames of the 2026-06-04 archive 289 to 321 of 491 (54 extra; not used for training or selection). Mean corner error on 412 val plates found by both: 0.066 to 0.056.
+
+Inside the library, only the detector swapped, old to new. All sets except the 2026-06-04 frames were used before, so they are not independent; red-plate photos also belong to the detector training archive. Exact / wrong texts:
+
+| Set | ua-balanced | ua-dashcam | ua-accurate |
+|---|---|---|---|
+| dashcam tuning trips, 63 readable | 23 / 4 to 26 / 5 | 46 / 6 to 47 / 5 | 26 / 4 to 27 / 5 |
+| dashcam later trips, 69 readable | 27 / 2 to 30 / 3 | 50 / 4 to 50 / 3 | 31 / 2 to 31 / 4, unmatched 0 to 5 |
+| one-line photos, 29 (exact only) | 22 to 23 | - | 23 to 24 |
+| compact plates, 214 (exact only) | - | - | 209 to 203 |
+| red plates, 286, transit on | 254 / 2 to 263 / 3 | - | - |
+| WOG, boxes found of 157 / all boxes | 101 / 101 to 124 / 125 | - | 106 / 106 to 130 / 132 |
+
+The compact losses are mostly one wrong character with corners moved by a few pixels; that OCR chain was tuned with the old detector on this very set. ua-dashcam gains nothing and gets about twice as slow. Proposal: new detector for ua-balanced and ua-auto only. ua-auto on UA-1995 whole photos is not measured yet.
+Speed of ua-balanced on 50 dashcam frames, 3 passes, interleaved, 2 threads, other programs loading the CPU (78%): full reading median / P95 23.5 / 104.6 to 51.5 / 122.7 ms, detection 20.2 / 43.6 to 45.8 / 88.3 ms. Model file 0.6 to 4.5 MB.
+
+ua-auto, same swap: dashcam tuning trips 23 / 4 to 26 / 6, later trips 27 / 4 to 30 / 5, one-line photos 22 to 23 of 29. Its 10 UA-1995 validation photos show almost square two-row plates, which the reader does not support: nothing is returned with either detector (9 of 10 boxes found by both). python -m benchmarks.detector_swap repeats these tables (red plates and the 2026-06-04 frames were measured with local scripts). Published as ua-models-v6; ua-balanced and ua-auto switched.

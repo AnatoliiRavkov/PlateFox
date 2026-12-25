@@ -4,6 +4,7 @@ import sys
 import time
 import zipfile
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from urllib.request import Request, urlopen
 
@@ -29,27 +30,36 @@ class Remote(io.RawIOBase):
         self.pos = offset + (0, self.pos, self.size)[whence]
         return self.pos
 
+    def _load(self, index):
+        start = index * self.block
+        request = Request(self.url, headers={"Range": f"bytes={start}-{min(self.size, start + self.block) - 1}"})
+        for wait in (2, 5, 15, 30, 60, None):
+            try:
+                with urlopen(request, timeout=60) as reply:
+                    if reply.status != 206:
+                        raise RuntimeError("Server ignores ranges")
+                    part = reply.read()
+                if len(part) == min(self.size, start + self.block) - start:
+                    return part
+                raise OSError("Short reply")
+            except (OSError, HTTPException):
+                if wait is None:
+                    raise
+                time.sleep(wait)
+
     def _get(self, index):
         if index not in self.cache:
-            start = index * self.block
-            request = Request(self.url, headers={"Range": f"bytes={start}-{min(self.size, start + self.block) - 1}"})
-            for wait in (2, 5, 15, 30, 60, None):
-                try:
-                    with urlopen(request, timeout=60) as reply:
-                        if reply.status != 206:
-                            raise RuntimeError("Server ignores ranges")
-                        part = reply.read()
-                    if len(part) == min(self.size, start + self.block) - start:
-                        break
-                    raise OSError("Short reply")
-                except (OSError, HTTPException):
-                    if wait is None:
-                        raise
-                    time.sleep(wait)
+            part = self._load(index)
             if len(self.cache) >= 8:
                 self.cache.pop(next(iter(self.cache)))
             self.cache[index] = part
         return self.cache[index]
+
+    def prefetch(self, spans, workers=3):
+        """Load all blocks of the byte spans over a few connections, replacing the cache."""
+        wanted = sorted({k for start, end in spans for k in range(start // self.block, min(end, self.size - 1) // self.block + 1)})
+        with ThreadPoolExecutor(workers) as pool:
+            self.cache = dict(zip(wanted, pool.map(lambda k: self.cache.get(k) or self._load(k), wanted), strict=True))
 
     def read(self, count=-1):
         end = self.size if count < 0 else min(self.size, self.pos + count)

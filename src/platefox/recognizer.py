@@ -58,7 +58,7 @@ class PlateRecognizer:
             except ImportError as exc:
                 raise ImportError("Install platefox[opencv] for Ukrainian profiles") from exc
             assets=manager.install_profile(model)
-            detector_manifest=assets["detector"]
+            detector_manifest=assets.get("detector-large") or assets["detector"]
             ocr_manifest=assets.get("modern") or assets.get("road") or assets["legacy"]
             preprocessing="opencv"
             self._margin_retry = "road" in assets

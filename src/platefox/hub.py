@@ -5,9 +5,9 @@ from pathlib import Path
 
 PROFILES = {
     "ua-nano": ("detector", "modern"),
-    "ua-balanced": ("detector", "road"),
+    "ua-balanced": ("detector-large", "road"),
     "ua-accurate": ("detector", "road", "compact", "fields"),
-    "ua-auto": ("detector", "road", "legacy"),
+    "ua-auto": ("detector-large", "road", "legacy"),
     "ua-1995": ("detector", "legacy"),
     "ua-dashcam": ("detector", "road"),
 }
