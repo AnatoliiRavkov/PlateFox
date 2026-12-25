@@ -50,7 +50,28 @@ with PlateRecognizer(device="cpu", country="auto", offline=True,
 ## Відео й камери
 
 ~~~text
-platefox video input.mp4 --output result.mp4
+platefox video trip.mp4 --model ua-balanced
+platefox video trip.mp4 --model ua-balanced --output marked.mp4 --report plates.csv --crops crops
+platefox video trip.mp4 --model ua-balanced --start 60 --end 120 --roi 0 0.3 1 1
+~~~
+
+~~~python
+from platefox import PlateRecognizer
+
+with PlateRecognizer(model="ua-balanced", device="cpu", intra_op_num_threads=2) as r:
+    for plate in r.read_video("trip.mp4", output="marked.mp4"):
+        print(plate.text, plate.start, plate.end)
+
+    for frame in r.iter_video("trip.mp4", fps=5):
+        for plate in frame.plates:
+            print(frame.time, plate.track_id, plate.text, plate.bbox)
+~~~
+
+read_video повертає по одному рядку на кожен номер, що проїхав, iter_video віддає кадри для власної логіки. Обидва методи експериментальні. Номер потрапляє до списку після двох однакових прочитань (min_readings). Для коротких роликів зі швидкими авто може знадобитися fps понад 5. Спочатку встановіть `platefox[video,opencv]` і виконайте `platefox models download ua-balanced`. Готові скрипти: папка з відео, пошук номера, знімки авто, приховування номерів, шлагбаум, SQLite, webhook і локальний HTTP-сервіс, див. [examples](examples/README.md).
+
+Камера:
+
+~~~text
 platefox stream 0 --fps 5
 ~~~
 

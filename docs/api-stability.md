@@ -42,7 +42,7 @@ ocr_manifest, secondary_ocr, refine_corners, multiscale, detector_manifest,
 adaptive_zoom, compact_ocr_manifest, zoom_threshold, compact_retry, fallback,
 fallback_threshold, field_ocr_manifest, field_candidates, three_row_retry,
 ua_1995_manifest, low_light_retry, ua_format_route, retry_views, ua_format_prior, closeup_ocr, weak_box_ocr, tile_roi, transit_plates, transit_manifest, corner_model`, and
-`recognize_ua_word`. The matching CLI flags are experimental too.
+`recognize_ua_word`, `iter_video`, `read_video` and the module `platefox.video`. The matching CLI flags are experimental too.
 Proposal for 1.0: make them keyword-only and document each with its measured
 effect, or group them under one `options` object. Either way the stable
 arguments above keep their names and positions.

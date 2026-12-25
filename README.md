@@ -53,7 +53,28 @@ Accepts paths, encoded bytes and uint8 BGR arrays. Boxes are half-open xyxy. Con
 ## Video and live cameras
 
 ~~~text
-platefox video input.mp4 --output result.mp4
+platefox video trip.mp4 --model ua-balanced
+platefox video trip.mp4 --model ua-balanced --output marked.mp4 --report plates.csv --crops crops
+platefox video trip.mp4 --model ua-balanced --start 60 --end 120 --roi 0 0.3 1 1
+~~~
+
+~~~python
+from platefox import PlateRecognizer
+
+with PlateRecognizer(model="ua-balanced", device="cpu", intra_op_num_threads=2) as r:
+    for plate in r.read_video("trip.mp4", output="marked.mp4"):
+        print(plate.text, plate.start, plate.end)
+
+    for frame in r.iter_video("trip.mp4", fps=5):
+        for plate in frame.plates:
+            print(frame.time, plate.track_id, plate.text, plate.bbox)
+~~~
+
+read_video returns one result per passing plate, iter_video gives every frame for your own logic; both are experimental. A plate needs two equal readings to be listed (min_readings). Short clips with fast cars may need a higher fps. Install `platefox[video,opencv]` and run `platefox models download ua-balanced` first. Ready scripts for folders of videos, search, snapshots, hiding plates, a gate, SQLite, webhooks and a local HTTP service: [examples](examples/README.md).
+
+Live camera:
+
+~~~text
 platefox stream 0 --fps 5
 ~~~
 

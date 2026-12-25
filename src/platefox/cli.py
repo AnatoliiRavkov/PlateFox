@@ -13,7 +13,6 @@ from .benchmark import measure
 from .hub import PACKAGES, catalog
 from .model_manager import BUILTIN, ModelManager
 from .preprocessing import read
-from .stream import video
 
 
 def save(rows,path):
@@ -63,8 +62,17 @@ def main(argv=None):
         p.add_argument("--threads",type=int,default=1)
         if name in ("recognize","video","stream"):
             p.add_argument("source")
-        if name in ("video","recognize"):
-            p.add_argument("--output",type=Path,required=name=="video")
+        if name=="recognize":
+            p.add_argument("--output",type=Path)
+        if name=="video":
+            p.add_argument("--output",type=Path,help="Write a marked copy of the video, without sound")
+            p.add_argument("--report",type=Path,help="Write the list of plates as .csv, .json or .jsonl instead of printing it")
+            p.add_argument("--crops",type=Path,help="Save the clearest crop of every plate to this folder")
+            p.add_argument("--fps",type=float,default=5.,help="Frames to read per second of video, 0 for all")
+            p.add_argument("--roi",type=float,nargs=4,metavar=("LEFT","TOP","RIGHT","BOTTOM"),help="Part of the frame to search, fractions from 0 to 1")
+            p.add_argument("--start",type=float,default=0.,help="First second to read")
+            p.add_argument("--end",type=float,help="Stop at this second")
+            p.add_argument("--min-readings",type=int,default=2,help="Equal readings needed to report a plate")
         if name=="stream":
             p.add_argument("--fps",type=float,default=5.)
         if name=="recognize":
@@ -165,9 +173,23 @@ def main(argv=None):
             image = a.image or np.zeros((1080,1920,3),np.uint8)
             print(json.dumps(measure(r,image,a.runs) | {"input":"file" if a.image else "blank 1080p"}))
         elif a.cmd=="video":
-            if Path(a.source).resolve()==a.output.resolve():
+            if a.output and Path(a.source).resolve()==a.output.resolve():
                 parser.error("Choose a different output path")
-            video(r,a.source,a.output)
+            if a.report and a.report.suffix.lower() not in (".json",".jsonl",".csv"):
+                parser.error("Expected .json, .jsonl or .csv")
+            shown = -1
+            def progress(done):
+                nonlocal shown
+                if sys.stderr.isatty() and int(100*done)>shown:
+                    shown = int(100*done)
+                    print(f"\r{shown}%",end="\n" if done>=1 else "",file=sys.stderr,flush=True)
+            plates = r.read_video(a.source,a.output,fps=a.fps or None,roi=a.roi,start=a.start,end=a.end,
+                                  min_readings=a.min_readings,progress=progress)
+            if a.crops:
+                a.crops.mkdir(parents=True,exist_ok=True)
+                for i,item in enumerate(plates):
+                    read(item.crop).save(a.crops/f"{i:04d}-{item.best_time:.1f}s.png")
+            save([item.to_dict() for item in plates],a.report)
         elif a.cmd=="stream":
             for result in r.stream(int(a.source) if a.source.isdecimal() else a.source,fps=a.fps):
                 print(result.to_json(),flush=True)
