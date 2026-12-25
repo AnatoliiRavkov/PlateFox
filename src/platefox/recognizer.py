@@ -702,3 +702,15 @@ class PlateRecognizer:
         from .stream import stream
         self._check()
         yield from stream(self,source,**options)
+
+    def iter_video(self, source, fps: float | None=5., **options):
+        """Iterate frames of a file or camera with tracked plates. See platefox.video.iter_video."""
+        from .video import iter_video
+        self._check()
+        yield from iter_video(self,source,fps=fps,**options)
+
+    def read_video(self, source, output: str | Path | None=None, **options):
+        """List the plates of a video file with times, optionally writing a marked copy. See platefox.video.read_video."""
+        from .video import read_video
+        self._check()
+        return read_video(self,source,output,**options)

@@ -6,13 +6,26 @@ from queue import Empty, Full, Queue
 from threading import Event, Thread
 from time import monotonic
 
+import numpy as np
+
 from .tracker import Tracker
 
 LOG = logging.getLogger(__name__)
 
 
-def frames(source, timeout=5., fps=None, stop=None, defer_conversion=False, with_time=False):
-    """Decode files in timestamp order or use FFmpeg network timeouts."""
+def upright(frame):
+    """BGR pixels turned the way a player shows them: phones store portrait video sideways."""
+    pixels = frame.to_ndarray(format="bgr24")
+    turns = round((getattr(frame, "rotation", 0) or 0) / 90) % 4
+    return np.ascontiguousarray(np.rot90(pixels, turns)) if turns else pixels
+
+
+def frames(source, timeout=5., fps=None, stop=None, defer_conversion=False, with_time=False,
+           start=0., end=None):
+    """Decode files in timestamp order or use FFmpeg network timeouts.
+
+    start and end select a part of a file in seconds. Times count from the start of the file.
+    """
     if isinstance(source,int):
         import cv2
         cap = cv2.VideoCapture(source)
@@ -28,6 +41,11 @@ def frames(source, timeout=5., fps=None, stop=None, defer_conversion=False, with
     import av
     network = "://" in str(source)
     with av.open(str(source),timeout=(timeout,timeout) if network else None) as video:
+        track = video.streams.video[0]
+        shift = float(track.start_time * track.time_base) if track.start_time and track.time_base else 0.
+        cut = not network and (start or end is not None)
+        if start and not network:
+            video.seek(int((start + shift) * 1_000_000))
         origin = None
         slot = 0
         previous = None
@@ -35,14 +53,18 @@ def frames(source, timeout=5., fps=None, stop=None, defer_conversion=False, with
             if stop and stop.is_set():
                 break
             t = None
-            if not network and (fps or with_time):
-                t = frame.time
+            if not network and (fps or with_time or cut):
+                t = None if frame.time is None else frame.time - shift
                 if t is None:
                     period = 1 / float(video.streams.video[0].average_rate or 25)
                     t = previous + period if previous is not None else 0.
                 if previous is not None:
                     t = max(previous, t)
                 previous = t
+                if t < start - 1e-6:
+                    continue
+                if end is not None and t >= end:
+                    break
                 if origin is None:
                     origin = t
                 if fps:
@@ -50,7 +72,7 @@ def frames(source, timeout=5., fps=None, stop=None, defer_conversion=False, with
                     if current < slot:
                         continue
                     slot = current + 1
-            pixels = frame if defer_conversion else frame.to_ndarray(format="bgr24")
+            pixels = frame if defer_conversion else upright(frame)
             yield (t, pixels) if with_time else pixels
 
 
@@ -112,8 +134,6 @@ def stream(recognizer,source,fps=None,reconnect=True,timeout=5.,reuse_identical=
     iterator = latest(source,recognizer.stop,timeout,reconnect,defer_conversion=deferred) if live else frames(source,timeout,fps,recognizer.stop,with_time=True)
     previous = None
     cached = []
-    if reuse_identical:
-        import numpy as np
     due = 0.
     try:
         with closing(iterator):

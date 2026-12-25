@@ -1,4 +1,8 @@
 # Unreleased
+New experimental video methods. read_video(path) returns one result per passing plate with start and end times and can write a marked copy; iter_video(source) yields frames with tracked plates for your own code. Both can read a part of the frame (roi) or of the file (start, end). See examples/README.md for 18 ready scripts.
+
+platefox video now prints the plates or saves them with --report, and has --crops, --fps, --roi, --start, --end and --min-readings; --output became optional. It reads 5 frames per second by default (before: every frame; use --fps 0 for that), keeps boxes between them, and writes H.264. Portrait phone videos are read upright.
+
 ua-balanced and ua-auto use a larger plate detector (ua-models-v6, trained on the CC BY 4.0 AUTO.RIA archive only). With ua-balanced, on previously used data: 101 to 124 of 157 plates found on WOG night frames, 50 to 56 of 132 dashcam plates read exactly (wrong 6 to 8). One frame takes about twice as long. Run models download again after upgrading (about 4.5 MB more). ua-nano, ua-accurate, ua-1995 and ua-dashcam keep the small detector.
 
 # PlateFox 0.3.1
