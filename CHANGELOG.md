@@ -1,4 +1,4 @@
-# Unreleased
+# PlateFox 0.4.0
 New experimental video methods. read_video(path) returns one result per passing plate with start and end times and can write a marked copy; iter_video(source) yields frames with tracked plates for your own code. Both can read a part of the frame (roi) or of the file (start, end). See examples/README.md for 18 ready scripts.
 
 platefox video now prints the plates or saves them with --report, and has --crops, --fps, --roi, --start, --end and --min-readings; --output became optional. It reads 5 frames per second by default (before: every frame; use --fps 0 for that), keeps boxes between them, and writes H.264. Portrait phone videos are read upright.
