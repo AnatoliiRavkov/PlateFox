@@ -647,3 +647,22 @@ Whole photos, python -m benchmarks.square1995 --frames PROFILE, exact / wrong wi
 | modern compact plates, 214 | 0 / 22 to 0 / 22 | - |
 
 Limits: the test crops were looked at for three weight versions during development, and the tractor layout was found on the same photos, so these are not fully independent figures. The photos come from the same site as the training data. Plates with a T before the letters are not supported. Speed was measured only with several programs running, so no figure is given; the reader runs only on nearly square crops. The 22 wrong answers of ua-auto on modern compact plates are older than this change; ua-accurate is the profile for them.
+
+### Weak one-row UA-1995 texts, 2026-12-27
+
+All 22 wrong ua-auto answers on modern compact plates came from the one-row UA-1995 reader on crops with width at most 2.3 heights, confidence 0.70 to 0.80. Texts of this reader now need 0.95 on such crops (the limit already used for plates seen at a steep angle) and 0.9 on wide ones. Two-row 1995 readings have their own checks. Other readers keep the ordinary threshold.
+
+| Set, ua-auto, exact / wrong | Before | After |
+|---|---:|---:|
+| photos, modern compact, 214 | 0 / 22 | 0 / 0 |
+| photos, two-row 1995, 57 | 37 / 1 | 37 / 1 |
+| photos, one-line, 29 | 24 / 1 | 24 / 1 |
+| dashcam, 132 | 55 / 10 | 55 / 9 |
+| Options Dataset, two-row plates of other types, val crops, 1058 | 32 / 147 | 32 / 2 |
+| the same, test crops, 1069 | 25 / 125 | 25 / 2 |
+
+Answers on dashcam boxes without a label fell from 5 to 2. The archive stretches part of its two-row crops to 4.6:1; that is where the 0.9 limit matters, so the gain on real photos is mostly from the 0.95 one.
+
+Cost on one-row UA-1995 test crops: of 1150 correct texts none scored below 0.9; 12 of 12 naturally square crops are still read; squeezed to 1.5 to 2.2 heights 1 of 856 correct answers is lost. Shrunk to 100, 70 and 50 pixels with blur and noise: 6 of 984 correct and 87 of 224 wrong answers are below 0.9. Squeezed and shrunk crops are artificial.
+
+Limits: the 0.9 limit was set after looking at the scores of these crops, and the photo sets were used before, so this is not an independent test.
