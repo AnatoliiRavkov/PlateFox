@@ -7,8 +7,8 @@ PROFILES = {
     "ua-nano": ("detector", "modern"),
     "ua-balanced": ("detector-large", "road"),
     "ua-accurate": ("detector", "road", "compact", "fields"),
-    "ua-auto": ("detector-large", "road", "legacy"),
-    "ua-1995": ("detector", "legacy"),
+    "ua-auto": ("detector-large", "road", "legacy", "square"),
+    "ua-1995": ("detector", "legacy", "square"),
     "ua-dashcam": ("detector", "road"),
 }
 # Optional parts for the profiles above. Not usable as a model on their own.

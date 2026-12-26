@@ -195,3 +195,7 @@ platefox-ua-transit-v3.onnx (SHA256 86af63808fd45c87246e2b4a3aef598a6f304e45e27c
 ### ua-models-v6, 2026-12-25
 
 platefox-ua-detector-large-v1.onnx (SHA256 32e5014cfb4bd974377394345e61e9440884a0b61e442c0b2de1ac476648ca44), plate detector of ua-balanced and ua-auto. training/train_detector_large.py, grown from the ua-models-v1 detector and trained on the train split of the AUTO.RIA Numberplate Dataset 2026-01-13 (CC BY 4.0, Copyright 2018-2025 ARS Online OU, low-light part contributed by Oleksandr Reikin). Epoch and score shift chosen on its val split. Frames of the newer 2026-06-04 archive, which has no license file, were used only for a local comparison, not for training. Owner approved the release under CC BY 4.0. NOTICE.txt in the release.
+
+### ua-models-v7, published 2026-12-26
+
+platefox-ua-square-v1.onnx (SHA256 d07de9d050c7e15ad056664f426188254f51d7b39f0d5ce64554c7a01d5f5912), reader of two-row UA-1995 plates for ua-auto and ua-1995. training/square1995_data.py and training/train_square1995.py, fine-tuned from the ua-models-v1 legacy reader on two-row crops of the AUTO.RIA Numberplate Options Dataset 2024-05-11 (CC BY 4.0 per its license.txt, Copyright 2018-2024 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOptionsDataset2-2024-05-11.zip) and one-row crops of the UA-1995 OCR dataset 2023-02-06 (CC BY 4.0). Weights license: CC BY 4.0, approved by the owner.

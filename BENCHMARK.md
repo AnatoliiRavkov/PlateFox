@@ -621,3 +621,29 @@ The compact losses are mostly one wrong character with corners moved by a few pi
 Speed of ua-balanced on 50 dashcam frames, 3 passes, interleaved, 2 threads, other programs loading the CPU (78%): full reading median / P95 23.5 / 104.6 to 51.5 / 122.7 ms, detection 20.2 / 43.6 to 45.8 / 88.3 ms. Model file 0.6 to 4.5 MB.
 
 ua-auto, same swap: dashcam tuning trips 23 / 4 to 26 / 6, later trips 27 / 4 to 30 / 5, one-line photos 22 to 23 of 29. Its 10 UA-1995 validation photos show almost square two-row plates, which the reader does not support: nothing is returned with either detector (9 of 10 boxes found by both). python -m benchmarks.detector_swap repeats these tables (red plates and the 2026-06-04 frames were measured with local scripts). Published as ua-models-v6; ua-balanced and ua-auto switched.
+
+### Two-row UA-1995 plates, 2026-12-26
+
+New reader for five digits above two letters. Both rows are laid out as one row for the UA-1995 network, once for car plates (flag at the lower left) and once for tractor and trailer plates (cut corners, centered letters), nine shifted views each. No answer if a symbol is below 0.7, fewer than 3/4 of the views agree, or the two layouts give different texts. Limits chosen on validation crops.
+
+Data: AUTO.RIA Numberplate Options Dataset 2024-05-11, CC BY 4.0. Training: 654 car crops (495 texts) and 471 tractor crops, plus one-row UA-1995 crops; validation plates of other types as examples without an answer. Texts of val, test and of the photos below marked as unseen are not trained on. The archive files tractor plates under class su.
+
+python -m benchmarks.square1995 local/square1995-v3/square1995.json
+
+| Set | Exact | Wrong | No answer | Total |
+|---|---:|---:|---:|---:|
+| car plates, test crops | 95 | 1 | 19 | 115 |
+| tractor plates, test crops | 48 | 1 | 10 | 59 |
+| other two-row plates, test crops, answers given | - | 1 | 1015 | 1016 |
+| unseen plates cut from photos by the library | 38 | 1 | 15 | 54 |
+
+Whole photos, python -m benchmarks.square1995 --frames PROFILE, exact / wrong without and with the reader:
+
+| Set | ua-auto | ua-1995 |
+|---|---|---|
+| unseen two-row 1995 plates, 57 | 0 / 0 to 37 / 1 | 0 / 0 to 34 / 1 |
+| dashcam, 132 readable | 55 / 10 to 55 / 10 | - |
+| one-line photos, 29 | 23 / 0 to 24 / 0 | - |
+| modern compact plates, 214 | 0 / 22 to 0 / 22 | - |
+
+Limits: the test crops were looked at for three weight versions during development, and the tractor layout was found on the same photos, so these are not fully independent figures. The photos come from the same site as the training data. Plates with a T before the letters are not supported. Speed was measured only with several programs running, so no figure is given; the reader runs only on nearly square crops. The 22 wrong answers of ua-auto on modern compact plates are older than this change; ua-accurate is the profile for them.
