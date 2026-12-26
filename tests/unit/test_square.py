@@ -88,3 +88,22 @@ def test_wrong_manifest_is_rejected():
     root = Path(__file__).parents[2] / "src/platefox/models"
     with pytest.raises(ValueError, match="square_1995"):
         PlateRecognizer(preprocessing="opencv", square_1995_manifest=root / "glyph.json")
+
+
+@pytest.mark.parametrize(("size", "score", "kept"), [
+    ((150, 100), .8, False),  # weak one-row reading of a two-row plate
+    ((150, 100), .97, True),  # one-row plate seen from the side
+    ((400, 90), .8, False),
+    ((400, 90), .92, True),
+])
+@pytest.mark.parametrize("ukrainian", [True, False])
+def test_weak_one_row_1995_text_is_dropped(monkeypatch, size, score, kept, ukrainian):
+    kept = kept or not ukrainian  # other readers keep the ordinary threshold
+    with PlateRecognizer(preprocessing="opencv") as reader:
+        assert not reader._ocr_1995
+        reader._ocr_1995 = ukrainian
+        monkeypatch.setattr(reader.ocr, "recognize_batch",
+                            lambda crops: [("12345AB", [score] * 7, [[] for _ in range(7)]) for _ in crops])
+        frame = np.full((200, 500, 3), 255, np.uint8)
+        (found,), = [reader._predict([frame], [[Detection((20, 20, 20 + size[0], 20 + size[1]), .9)]], 0)]
+        assert [p.text for p in found] == (["12345AB"] if kept else [])

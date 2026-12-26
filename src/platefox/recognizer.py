@@ -19,6 +19,13 @@ from .validator import PlateValidator
 WEAK_FLOOR = .3
 # The detector was not trained on red plates and scores them lower; OCR must then be this sure.
 RED_FLOOR, RED_SURE = .2, .95
+# The 1995 reader invents weak texts on other plates, mostly two-row ones. Correct texts rarely score lower;
+# on nearly square crops the limit is the one for steep plates.
+SURE_1995, SQUARE_SURE_1995 = .9, .95
+
+def _is_1995(text):
+    return len(text)==7 and text[:5].isdigit() and text[5:].isalpha()
+
 
 class PlateRecognizer:
     """Offline ANPR pipeline. Default profile is the synthetic baseline."""
@@ -144,6 +151,7 @@ class PlateRecognizer:
         if ua_format_route is not None and legacy is None:
             raise ValueError("ua_format_route requires ua-auto or ua_1995_manifest")
         self.ocr = PlateOCR(ocr,secondary,legacy,ua_format_route,ua_format_prior,recognition_threshold)
+        self._ocr_1995 = legacy is not None or ocr.cfg.get("slots") == "DDDDDLL"
         if transit_plates and transit_manifest is None:
             if not self.fast:
                 raise ValueError("transit_plates requires a Ukrainian profile or preprocessing='opencv'")
@@ -590,12 +598,15 @@ class PlateRecognizer:
             conf = sum(scores)/max(1,len(scores))
             if not raw or conf<self.threshold or (restore and conf<.9):
                 continue
+            if self._ocr_1995 and j not in square and _is_1995(raw) and conf < (
+                    SQUARE_SURE_1995 if crop.width<=2.3*crop.height else SURE_1995):
+                continue
             if j in red:
                 text,country,kind = raw,"UA","transit"
             else:
                 text,country,kind = self.validator.validate(raw,scores,alts) if self.validator else (raw,None,None)
             if (self.ocr.legacy is not None or j in square) and self.validator and self.validator.country in (None,"UA"):
-                if len(raw)==7 and raw[:5].isdigit() and raw[5:].isalpha():
+                if _is_1995(raw):
                     kind="ua_1995_candidate"
                 elif len(raw)==8 and raw[:2].isalpha() and raw[2:6].isdigit() and raw[6:].isalpha():
                     kind=kind or "ua_standard_candidate"
