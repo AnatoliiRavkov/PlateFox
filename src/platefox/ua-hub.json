@@ -256,6 +256,39 @@
     "version": "1",
     "views": 5
   },
+  "square": {
+    "alphabet": "ABCEHIKMOPTX0123456789",
+    "bytes": 669581,
+    "color": "GRAY",
+    "dataset": "AUTO.RIA Numberplate Options Dataset 2024-05-11 and Numberplate OCR UA-1995 Dataset 2023-02-06, Copyright 2018-2024 ARS Online OU. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Two-row crops were laid out as one row, distorted and used for fine tuning; two-row plates of other types served as examples without an answer.",
+    "decoder": "ua_cnn",
+    "file": "platefox-ua-square-v1.onnx",
+    "format": "probabilities",
+    "input": "image",
+    "layout": "NCHW",
+    "license": "CC-BY-4.0",
+    "outputs": [
+      "prob"
+    ],
+    "parent_sha256": "742ff0f27ee9e40907116cde8e719432f4f893513fd6fe856578950aa1fdff0d",
+    "preprocessing": "square_1995",
+    "scale": 0.00392156862745098,
+    "schema": 1,
+    "sha256": "d07de9d050c7e15ad056664f426188254f51d7b39f0d5ce64554c7a01d5f5912",
+    "size": [
+      128,
+      24
+    ],
+    "slots": "DDDDDLL",
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v7/platefox-ua-square-v1.onnx",
+    "train_count": 1125,
+    "training_source": "training/train_square1995.py",
+    "validation": {
+      "count": 163,
+      "exact": 146
+    },
+    "version": "1"
+  },
   "transit": {
     "alphabet": "ABCEHIKMOPTX0123456789DFGLYZ",
     "best_epoch": 7,

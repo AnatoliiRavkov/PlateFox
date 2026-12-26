@@ -92,6 +92,8 @@ Training data (all CC BY 4.0, https://creativecommons.org/licenses/by/4.0/):
   annotated dataset '1K Car Number Plates in Low-Light Conditions' contributed by
   Oleksandr Reikin (WOG developer).
   https://nomeroff.net.ua/datasets/autoriaNumberplateDataset-2026-01-13.zip
+* AUTO.RIA Numberplate Options Dataset, Copyright 2018-2024 by ARS Online OU.
+  https://nomeroff.net.ua/datasets/autoriaNumberplateOptionsDataset2-2024-05-11.zip
 
 License texts were read from license.txt inside each archive. The licensors do not
 endorse PlateFox. Changes: images were converted to grayscale, cropped, rectified,

@@ -62,7 +62,7 @@ def test_profiles_offline(tmp_path, monkeypatch):
     path.write_bytes(b"bad")
     with pytest.raises(FileNotFoundError):
         manager.install_profile("ua-auto")
-    manager.install_profile("ua-1995", SOURCE)
+    manager.install_profile("ua-1995", tmp_path / "mixed")
     manager.install_profile("ua-auto")
 
 

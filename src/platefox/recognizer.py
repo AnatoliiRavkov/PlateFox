@@ -45,7 +45,8 @@ class PlateRecognizer:
                  weak_box_ocr: float | None=None,
                  tile_roi: tuple[float, float, float, float] | None=None,
                  transit_plates: bool=False,
-                 transit_manifest: str | Path | None=None):
+                 transit_manifest: str | Path | None=None,
+                 square_1995_manifest: str | Path | None=None):
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         self._margin_retry = False
@@ -64,6 +65,7 @@ class PlateRecognizer:
             self._margin_retry = "road" in assets
             if model=="ua-auto":
                 ua_1995_manifest=assets["legacy"]
+            square_1995_manifest=square_1995_manifest or assets.get("square")
             if model=="ua-dashcam":
                 # Selected on dashcam dev trips (BENCHMARK.md). tile_roi=(0, 0, 1, 1) tiles the whole frame.
                 tile_size=720 if tile_size is None else tile_size
@@ -152,6 +154,11 @@ class PlateRecognizer:
             if network.cfg.get("slots") != "DDLLDDDD" or not self.fast:
                 raise ValueError("Transit OCR requires a DDLLDDDD manifest and preprocessing='opencv'")
             self.transit = PlateOCR(network)
+        self.square_net: Network | None = None
+        if square_1995_manifest is not None:
+            self.square_net = Network(Path(square_1995_manifest),manager,device,intra_op_num_threads,inter_op_num_threads)
+            if self.square_net.cfg.get("preprocessing") != "square_1995" or not self.fast:
+                raise ValueError("Two-row 1995 OCR requires a square_1995 manifest and preprocessing='opencv'")
         self.compact_net = None
         if compact_ocr_manifest is not None:
             compact = Network(Path(compact_ocr_manifest), manager, device,
@@ -196,6 +203,8 @@ class PlateRecognizer:
             self.compact_net.session = None
         if self.ocr.legacy is not None:
             self.ocr.legacy.net.session = None
+        if self.square_net is not None:
+            self.square_net.session = None
         if self.transit is not None:
             self.transit.net.session = None
         if self.ocr.secondary is not None:
@@ -521,6 +530,7 @@ class PlateRecognizer:
             self._read_steep(crops, predictions)
         if self._margin_retry and self.rectifier.padding == 0:
             self._read_margins(frames, tasks, crops, predictions)
+        square = self._read_square(crops, predictions) if self.square_net is not None and crops else set()
         red = self._read_red(crops, predictions, frames, tasks) if self.transit is not None and crops else set()
         if restore and crops:
             from .preprocessing import restore_crop
@@ -584,7 +594,7 @@ class PlateRecognizer:
                 text,country,kind = raw,"UA","transit"
             else:
                 text,country,kind = self.validator.validate(raw,scores,alts) if self.validator else (raw,None,None)
-            if self.ocr.legacy is not None and self.validator and self.validator.country in (None,"UA"):
+            if (self.ocr.legacy is not None or j in square) and self.validator and self.validator.country in (None,"UA"):
                 if len(raw)==7 and raw[:5].isdigit() and raw[5:].isalpha():
                     kind="ua_1995_candidate"
                 elif len(raw)==8 and raw[:2].isalpha() and raw[2:6].isdigit() and raw[6:].isalpha():
@@ -644,6 +654,20 @@ class PlateRecognizer:
             best = max((p for p in group if p[0]),key=lambda p: (texts.count(p[0]),score(p)))
             if texts.count(best[0]) >= 2 and score(best) >= .97:
                 predictions[j] = best
+                found.add(j)
+        return found
+
+    def _read_square(self, crops, predictions, keep=.95):
+        """Read two-row 1995 plates where the ordinary one-row pass found nothing sure."""
+        from .square import read_square
+
+        indices = [j for j,crop in enumerate(crops)
+                   if crop.width <= 2.3*crop.height and crop.width >= crop.height >= 10
+                   and sum(predictions[j][1])/max(1,len(predictions[j][1])) < keep]
+        found = set()
+        for j,p in zip(indices,read_square(self.square_net,[crops[j] for j in indices]),strict=True):
+            if p[0]:
+                predictions[j] = p
                 found.add(j)
         return found
 
