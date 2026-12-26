@@ -1,4 +1,4 @@
-# Unreleased
+# PlateFox 0.5.0
 ua-auto and ua-1995 read two-row 1995 plates (12345 above AB): car plates and tractor or trailer plates with cut corners. On 57 plates in whole photos, not used for OCR training: 0 to 37 read exactly, 1 wrong. New weights ua-models-v7 (0.7 MB); run models download again after upgrading. Results have plate_type ua_1995_candidate.
 
 # PlateFox 0.4.0
