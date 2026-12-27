@@ -1,3 +1,6 @@
+# Unreleased
+ua-auto and ua-balanced no longer return a text if one of its symbols has a confidence below 0.5. On 132 labeled dashcam plates wrong answers fell from 9 to 7 and from 8 to 5, correct ones did not change. A recognition_threshold below 0.5 lowers this limit too. For dashcam video use ua-dashcam.
+
 # PlateFox 0.5.1
 ua-auto and ua-1995 no longer return weak one-row UA-1995 texts, mostly invented on two-row plates: such a text now needs a confidence of 0.9, or 0.95 on a nearly square plate, instead of 0.7. On 214 photos of modern square plates wrong answers fell from 22 to 0; use ua-accurate to read these plates.
 

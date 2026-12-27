@@ -22,6 +22,8 @@ RED_FLOOR, RED_SURE = .2, .95
 # The 1995 reader invents weak texts on other plates, mostly two-row ones. Correct texts rarely score lower;
 # on nearly square crops the limit is the one for steep plates.
 SURE_1995, SQUARE_SURE_1995 = .9, .95
+# A symbol below this is more likely wrong than right, whatever the mean confidence of the text.
+SURE_SYMBOL = .5
 
 def _is_1995(text):
     return len(text)==7 and text[:5].isdigit() and text[5:].isalpha()
@@ -600,6 +602,8 @@ class PlateRecognizer:
                 continue
             if self._ocr_1995 and j not in square and _is_1995(raw) and conf < (
                     SQUARE_SURE_1995 if crop.width<=2.3*crop.height else SURE_1995):
+                continue
+            if self._margin_retry and j not in red and min(scores) < min(SURE_SYMBOL,self.threshold):
                 continue
             if j in red:
                 text,country,kind = raw,"UA","transit"
