@@ -666,3 +666,21 @@ Answers on dashcam boxes without a label fell from 5 to 2. The archive stretches
 Cost on one-row UA-1995 test crops: of 1150 correct texts none scored below 0.9; 12 of 12 naturally square crops are still read; squeezed to 1.5 to 2.2 heights 1 of 856 correct answers is lost. Shrunk to 100, 70 and 50 pixels with blur and noise: 6 of 984 correct and 87 of 224 wrong answers are below 0.9. Squeezed and shrunk crops are artificial.
 
 Limits: the 0.9 limit was set after looking at the scores of these crops, and the photo sets were used before, so this is not an independent test.
+
+### Dashcam errors by type and the weakest symbol, 2026-12-27
+
+The 132 labeled readable dashcam plates (used many times before). ua-dashcam: 95 plates read correctly, 10 wrong, 21 found but without an answer, 6 not found. ua-auto: 55, 9, 2 and 66; it does not search the road part of the frame in tiles, so ua-dashcam is the profile for such video.
+
+Of the 10 wrong ua-dashcam answers 4 look like typing errors in the labels: the plate is clear on the enlarged frame and matches the answer. A fifth label is doubtful, H or M. The labels are not changed until the owner confirms, and all figures here use the old ones. The other 5: a foreign plate with a letter D, and four small or pale plates (58 to 64 pixels wide, one 48) with one wrong symbol.
+
+A text whose weakest symbol is below 0.5 is now not returned by the profiles with the road reader:
+
+| Answers on boxes with a label, exact / wrong | Before | After |
+|---|---:|---:|
+| ua-auto, dashcam | 55 / 9 | 55 / 7 |
+| ua-balanced, dashcam | 55 / 8 | 55 / 5 |
+| ua-dashcam, dashcam | 96 / 10 | 96 / 10 |
+| ua-auto, one-line photos | 24 / 1 | 24 / 1 |
+| ua-balanced, one-line photos | 23 / 1 | 23 / 1 |
+
+Modern validation crops, share with a weakest symbol below 0.5: clean crops 0 of 943 correct and 4 of 14 wrong; shrunk to 100 pixels 2 of 940 and 4 of 13; to 60 pixels 10 of 848 and 22 of 73. The shrunk crops are artificial. The limit 0.5 was not tuned.
