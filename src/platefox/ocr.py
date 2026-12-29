@@ -90,6 +90,10 @@ def alignment(probs, alphabet, blank, text):
     return scores
 
 
+# With a modern text this sure, rereading the 1995 one changed no answer on validation crops (BENCHMARK.md).
+SURE_MODERN = 0.9
+
+
 class PlateOCR:
     """Batched segmented or sequence plate OCR."""
 
@@ -196,18 +200,22 @@ class PlateOCR:
         """Read with both generation-specific networks and choose by prefix evidence."""
         from .cnn import ensemble
 
-        valid = [row for row in rows if row is not None]
-        decisions = iter(
-            ua_prefix_margin(m[0], l[0])
-            for m, l in zip(
-                ensemble(self.net, valid),
-                ensemble(self.legacy.net, valid),
-                strict=True,
-            )
-        )
-        margins = [next(decisions) if row is not None else 0 for row in rows]
-        modern = self._read_rows(crops, rows)
-        older = self.legacy._read_rows(crops, rows)
+        valid = [i for i, row in enumerate(rows) if row is not None]
+        views = [rows[i] for i in valid]
+        first = list(ensemble(self.net, views))
+        legacy = dict(zip(valid, (p[0] for p in ensemble(self.legacy.net, views)), strict=True))
+        margins = [0.0] * len(rows)
+        for i, (p,) in zip(valid, first, strict=True):
+            margins[i] = ua_prefix_margin(p, legacy[i])
+        modern = self._read_rows(crops, rows, first)
+        # Rereading a 1995 text costs over 100 views. Skip it where the modern text is sure and preferred.
+        older = [decode(legacy[i], self.legacy.net.cfg["alphabet"]) if i in legacy else ("", [], [])
+                 for i in range(len(rows))]
+        unsure = [i for i in valid if margins[i] <= 0 or not modern[i][0]
+                  or sum(modern[i][1]) / len(modern[i][1]) < SURE_MODERN]
+        reread = self.legacy._read_rows([crops[i] for i in unsure], [rows[i] for i in unsure])
+        for i, reading in zip(unsure, reread, strict=True):
+            older[i] = reading
         prior = ua_format_prior() if self.format_prior else None
         return [
             choose_ua_format(m, l, gap, prior, self.threshold)
@@ -243,7 +251,8 @@ class PlateOCR:
             )
         return result
 
-    def _read_rows(self, crops, rows):
+    def _read_rows(self, crops, rows, first=None):
+        """``first``: ensemble() outputs of the readable rows, if already computed."""
         cfg = self.net.cfg
         alphabet = cfg["alphabet"]
         valid = [row for row in rows if row is not None]
@@ -275,11 +284,11 @@ class PlateOCR:
         elif cfg.get("perspective_retry"):
             from .cnn import perspective
 
-            outputs = perspective(self.net, valid)
+            outputs = perspective(self.net, valid, first)
         elif cfg.get("views") == 5:
             from .cnn import ensemble
 
-            outputs = ensemble(self.net, valid)
+            outputs = ensemble(self.net, valid) if first is None else iter(first)
         else:
             outputs = iter(self.net.run(valid)) if valid else iter(())
         if cfg.get("retry_original"):

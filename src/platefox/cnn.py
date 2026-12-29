@@ -14,13 +14,16 @@ def _maps():
     ]
 
 
-def perspective(network, rows):
-    """Retry uncertain rows with six projective warps and require a log-score gain."""
+def perspective(network, rows, first=None):
+    """Retry uncertain rows with six projective warps and require a log-score gain.
+
+    ``first`` may hold the ensemble() outputs of the same rows, so they are not computed again.
+    """
     import cv2
 
     for start in range(0, len(rows), 32):
         group = rows[start : start + 32]
-        results = list(ensemble(network, group))
+        results = list(ensemble(network, group)) if first is None else list(first[start : start + 32])
 
         def score(p):
             return np.log(p.max(-1) + 1e-10).mean(-1)
