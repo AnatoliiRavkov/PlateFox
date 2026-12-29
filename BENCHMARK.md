@@ -762,3 +762,13 @@ Before / after in the full pipeline, 2 threads, i3-8145U, one after the other, m
 |615 UA-1995 test crops, OCR only|34.4 / 26.2|31.0 / 23.3|56 / 47|
 
 Texts, boxes and confidences are equal on all of these, on 686 modern test crops and on the 214 photos of two-row plates. The dashcam photos were also used to look at the rule; the test crops were not, but they are reused data. Crops where the modern reader is unsure are as slow as before.
+
+### CPU threads, 2026-12-30
+i3-8145U (2 cores, 4 logical), 24 dashcam photos, two rounds in opposite order, best time per photo, mean / P95 ms:
+|profile|1 thread|2|4|
+|-|-|-|-|
+|ua-dashcam|172 / 262|107 / 150|78 / 110|
+|ua-balanced|68 / 145|48 / 112|38 / 83|
+|ua-auto|98 / 289|84 / 214|61 / 147|
+
+Krakow video, profile pl, 5 s, two runs: 1 thread 8.7 s (the first run, 22.4 s, was also reading the file from a cold disk cache), 2 threads 6.8 and 7.1 s, 4 threads 9.8 and 9.4 s: decoding needs a core too. Texts, boxes and confidences are equal for every thread count. The command now defaults to 2; the library stays at 1, since several readers may run side by side.

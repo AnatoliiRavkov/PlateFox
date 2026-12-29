@@ -1,3 +1,6 @@
+# Unreleased
+The platefox command now uses 2 CPU threads by default instead of 1 (--threads 1 restores the old behavior). Answers do not change; ua-dashcam photos took 107 ms instead of 172 ms on average on a 2-core laptop. The default of PlateRecognizer is still 1.
+
 # PlateFox 0.5.4
 ua-auto is faster on hard frames with the same answers: a UA-1995 text is not read again when the modern text is sure. On 240 dashcam photos the slowest 5 percent took from 135-139 ms to 73-96 ms, on 2 cores with 2 threads.
 

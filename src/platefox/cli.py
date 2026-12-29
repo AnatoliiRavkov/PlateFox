@@ -1,6 +1,7 @@
 import argparse
 import csv
 import json
+import os
 import platform
 import sys
 from pathlib import Path
@@ -59,7 +60,7 @@ def main(argv=None):
         p.add_argument("--recover",action="store_true",help="Retry empty frames with exposure correction, deblurring and tiles")
         p.add_argument("--ua-cyrillic",action="store_true",help="Try Cyrillic lower pair on compact numeric-first plates")
         p.add_argument("--transit-plates",action="store_true",help="Also read red UA transit plates (experimental, needs models download ua-transit)")
-        p.add_argument("--threads",type=int,default=1)
+        p.add_argument("--threads",type=int,default=min(2,os.cpu_count() or 1),help="CPU threads per network (default: 2, or 1 on a single core)")
         if name in ("recognize","video","stream"):
             p.add_argument("source")
         if name=="recognize":
