@@ -24,7 +24,7 @@ def test_profiles_with_the_larger_ocr():
 
 
 def test_profiles_with_the_larger_detector():
-    assert [n for n, roles in PROFILES.items() if "detector-large" in roles] == ["ua-balanced", "ua-auto"]
+    assert [n for n, roles in PROFILES.items() if "detector-large" in roles] == ["ua-balanced", "ua-auto", "pl"]
     assert all(("detector" in roles) != ("detector-large" in roles) for roles in PROFILES.values())
     cfg = catalog("ua-balanced")["detector-large"]
     assert cfg["license"] == "CC-BY-4.0" and cfg["source"].endswith("/ua-models-v6/platefox-ua-detector-large-v1.onnx")

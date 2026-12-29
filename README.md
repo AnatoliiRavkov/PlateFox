@@ -340,3 +340,5 @@ Profiles ua-balanced and ua-auto use a larger plate detector (ua-models-v6, CC B
 Profile ua-dashcam bundles this for dashcams: a larger OCR (ua-models-v2, CC BY 4.0), tile_size=720, tile_roi=(0, 0.28, 1, 0.94) and recognition_threshold=0.98; explicit arguments override the presets. On 69 plates from later trips of the camera it was tuned on: 48 exact, 3 wrong, about 61 ms per 1080p frame on two CPU threads. One camera only. `platefox models download ua-dashcam`, then `PlateRecognizer(model="ua-dashcam")`.
 
 Red Ukrainian transit plates (experimental): `platefox models download ua-transit`, then `PlateRecognizer(model="ua-auto", transit_plates=True)`. Trained on real and synthetic plates. On 2074 real crops not used for training it read 1956 exactly with 13 wrong.
+
+Polish plates, one row (experimental): `PlateRecognizer(model="pl")`. On 102 test crops 90 correct, 2 wrong, 10 without an answer. Similar plates of other countries can be called Polish. See docs/model-hub.md.
