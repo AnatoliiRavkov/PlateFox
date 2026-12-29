@@ -221,6 +221,39 @@
     "version": "1",
     "views": 5
   },
+  "polish": {
+    "alphabet": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_",
+    "best_epoch": 13,
+    "bytes": 4788835,
+    "color": "GRAY",
+    "dataset": "AUTO.RIA Numberplate OCR EU Dataset, Copyright 2018-2023 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrEu-2023-06-26.zip , and, through the initial weights, AUTO.RIA Numberplate OCR UA Dataset, Copyright 2018-2025 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip . CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Images were resized and normalized.",
+    "decoder": "ctc",
+    "file": "platefox-pl-v1.onnx",
+    "format": "probabilities",
+    "input": "image",
+    "layout": "NCHW",
+    "license": "CC-BY-4.0",
+    "outputs": [
+      "prob"
+    ],
+    "pad": "_",
+    "perspective_retry": true,
+    "preprocessing": "sequence_tensor",
+    "scale": 0.00392156862745098,
+    "schema": 1,
+    "seed": 16,
+    "sha256": "f3b4d6248cb9da6a5e90aef14265e5dd3b64b7c444a39f3225f6a53a36030c76",
+    "size": [
+      128,
+      24
+    ],
+    "slots": "",
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v8/platefox-pl-v1.onnx",
+    "train_count": 65673,
+    "training_source": "training/train_pl.py",
+    "version": "1",
+    "views": 5
+  },
   "road": {
     "alphabet": "ABCEHIKMOPTX0123456789DFGLYZ",
     "best_epoch": 13,

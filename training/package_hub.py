@@ -51,14 +51,15 @@ def prepare(license_id):
     (target / "NOTICE.txt").write_bytes(notice(configs, license_id).encode())
 
 
-def add_model(role, location, tag, license_id="LicenseRef-Pending", note="", version="1"):
+def add_model(role, location, tag, license_id="LicenseRef-Pending", note="", version="1",
+              name=None):
     """Pin one more model in the catalog; with the pending license downloads stay blocked."""
     manifest = Path(location)
     cfg = json.loads(manifest.read_text(encoding="utf8"))
     src = manifest.parent / cfg["file"]
     if src.suffix != ".onnx" or hashlib.sha256(src.read_bytes()).hexdigest() != cfg["sha256"]:
         raise ValueError(f"Invalid {role} weights")
-    name = f"platefox-ua-{role}-v{version}.onnx"
+    name = name or f"platefox-ua-{role}-v{version}.onnx"
     target = Path("local") / tag
     target.mkdir(exist_ok=True)
     shutil.copyfile(src, target / name)
@@ -105,7 +106,7 @@ neural networks. No images or labels are included in these files.
 def notice(configs, license_id, tag="ua-models-v1"):
     """Attribution and change notice shipped next to the released weights."""
     lines = [
-        f"PlateFox Ukrainian model weights, release {tag}",
+        f"PlateFox model weights, release {tag}",
         "",
         f"Weights license: {license_id}. Copyright 2026 PlateFox contributors.",
         "https://creativecommons.org/licenses/by/4.0/ . When you redistribute these",
@@ -130,8 +131,9 @@ if __name__ == "__main__":
     parser.add_argument("--add-license", default="LicenseRef-Pending")
     parser.add_argument("--note", default="", help="Replaces the fine-tuning remark in the dataset text")
     parser.add_argument("--asset-version", default="1")
+    parser.add_argument("--name", help="File name instead of platefox-ua-ROLE-vN.onnx")
     args = parser.parse_args()
     if args.add:
-        add_model(*args.add, args.add_license, args.note, args.asset_version)
+        add_model(*args.add, args.add_license, args.note, args.asset_version, args.name)
     else:
         prepare(args.license)

@@ -10,9 +10,12 @@ PlateFox supports pinned Ukrainian profiles. The wheel includes manifests only. 
 | ua-auto | 10650907 | Compare modern and 1995 single-line formats, two-row 1995 plates |
 | ua-1995 | 1966305 | Five digits and two letters, in one row or two |
 | ua-dashcam | 5410002 | Experimental: small single-line plates in wide road and dashcam frames |
+| pl | 9317721 | Experimental: one-row Polish plates |
 | ua-transit | 4782859 | Experimental add-on for the profiles above: red transit plates. Not a model on its own |
 
 ua-dashcam presets tile_size=720, tile_roi=(0, 0.28, 1, 0.94) recognition_threshold=0.98 and weak_box_ocr=0.98; explicit arguments override them. Its OCR comes from the release [ua-models-v2](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v2) (CC BY 4.0, same terms and NOTICE.txt rule), the detector from ua-models-v1. Tuned on 63 readable plates from one camera; on 69 plates from later trips it read 48 exactly with 3 wrong (ua-balanced: 18 and 11). See BENCHMARK.md.
+
+pl (experimental) reads one-row Polish plates, and Ukrainian ones it meets. It answers only if the text has a Polish or Ukrainian format; signs, old and unusual plates give no answer, two-row plates are not supported. The reader comes from [ua-models-v8](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v8) (CC BY 4.0, same terms and NOTICE.txt rule), the detector from ua-models-v6. Results have country PL or UA, guessed from the format: Danish, Norwegian and some other plates look the same and are called PL. On 102 test crops: 90 correct, 2 wrong, 10 without an answer. Other profiles do not use the Polish rules; for plain checks pass country="PL". See BENCHMARK.md.
 
 ua-balanced and ua-auto use a larger plate detector from [ua-models-v6](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v6) (CC BY 4.0, same terms and NOTICE.txt rule). It finds more plates, mostly at night and far away, but one frame takes about twice as long. For speed use ua-nano, which keeps the small detector. ua-accurate and ua-dashcam also keep it, because the larger one gave them no clear gain; ua-1995 was not measured with it. See BENCHMARK.md.
 

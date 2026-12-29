@@ -59,6 +59,7 @@ class PlateRecognizer:
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         self._margin_retry = False
+        self._known_formats = model=="pl"  # a Polish text must look like a plate: signs and cut plates do not
         if isinstance(model,str) and model in PROFILES:
             if any((ua_standard,ua_sequence,ocr_manifest,detector_manifest,secondary_ocr,
                     ua_1995_manifest,compact_ocr_manifest,field_ocr_manifest)):
@@ -66,10 +67,10 @@ class PlateRecognizer:
             try:
                 import cv2  # noqa: F401
             except ImportError as exc:
-                raise ImportError("Install platefox[opencv] for Ukrainian profiles") from exc
+                raise ImportError("Install platefox[opencv] for PlateFox profiles") from exc
             assets=manager.install_profile(model)
             detector_manifest=assets.get("detector-large") or assets["detector"]
-            ocr_manifest=assets.get("modern") or assets.get("road") or assets["legacy"]
+            ocr_manifest=assets.get("modern") or assets.get("road") or assets.get("polish") or assets["legacy"]
             preprocessing="opencv"
             self._margin_retry = "road" in assets
             if model=="ua-auto":
@@ -81,6 +82,8 @@ class PlateRecognizer:
                 tile_roi=(0,.28,1,.94) if tile_roi is None else tile_roi
                 recognition_threshold=.98 if recognition_threshold is None else recognition_threshold
                 weak_box_ocr=.98 if weak_box_ocr is None else weak_box_ocr  # 1.0 switches it off in practice
+            if model=="pl":
+                recognition_threshold=.9 if recognition_threshold is None else recognition_threshold
             if model=="ua-accurate":
                 compact_ocr_manifest=assets["compact"]
                 field_ocr_manifest=assets["fields"]
@@ -194,7 +197,7 @@ class PlateRecognizer:
                 network.allow_spinning = False
         self.rectifier = PlateRectifier(padding)
         self.corner_net = Network(corner_model,manager,device,intra_op_num_threads,inter_op_num_threads) if corner_model else None
-        self.validator = PlateValidator(country,countries_dir) if validate else None
+        self.validator = PlateValidator(country,countries_dir,("PL",) if self._known_formats else ()) if validate else None
         self.threshold, self.retry, self.return_crop = recognition_threshold,retry,return_crop
         self.stop = Event()
 
@@ -540,6 +543,8 @@ class PlateRecognizer:
             self._read_steep(crops, predictions)
         if self._margin_retry and self.rectifier.padding == 0:
             self._read_margins(frames, tasks, crops, predictions)
+        if self._known_formats and crops:
+            self._read_cut(frames, tasks, crops, predictions)
         square = self._read_square(crops, predictions) if self.square_net is not None and crops else set()
         red = self._read_red(crops, predictions, frames, tasks) if self.transit is not None and crops else set()
         if restore and crops:
@@ -609,6 +614,8 @@ class PlateRecognizer:
                 text,country,kind = raw,"UA","transit"
             else:
                 text,country,kind = self.validator.validate(raw,scores,alts) if self.validator else (raw,None,None)
+                if self._known_formats and self.validator and kind is None:
+                    continue
             if (self.ocr.legacy is not None or j in square) and self.validator and self.validator.country in (None,"UA"):
                 if _is_1995(raw):
                     kind="ua_1995_candidate"
@@ -721,6 +728,19 @@ class PlateRecognizer:
             best,crop = max(((p,c) for p,c in group if p[0]==text),key=lambda g: score(g[0]))
             if texts.count(text) >= 2 and score(best) >= sure:
                 predictions[j],crops[j] = best,crop
+
+    def _read_cut(self, frames, tasks, crops, predictions):
+        """Reread AB1234C with margins: a Ukrainian plate without its last letter looks Polish."""
+        cut = [j for j,p in enumerate(predictions)
+               if len(p[0])==7 and p[0][:2].isalpha() and p[0][2:6].isdigit() and p[0][6].isalpha()]
+        views = [(PlateRectifier(self.rectifier.padding+pad).crop(frames[tasks[j][0]],tasks[j][1]),j)
+                 for pad in (.06,.1) for j in cut]
+        if not views:
+            return
+        for (crop,j),p in zip(views,self.ocr.recognize_batch([crop for crop,_ in views]),strict=True):
+            if (len(p[0])==8 and p[0][:7]==predictions[j][0] and p[0][7].isalpha()
+                    and sum(p[1])/8 >= self.threshold):
+                predictions[j],crops[j] = p,crop
 
     def annotate(self, image: Source, results: list[PlateResult]) -> np.ndarray:
         """Draw results without modifying the input. Return BGR pixels."""

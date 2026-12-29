@@ -5,13 +5,15 @@ from pathlib import Path
 
 class PlateValidator:
     """Apply conservative syntax rules only with explicit country evidence."""
-    def __init__(self, country="auto", directory=None):
+    def __init__(self, country="auto", directory=None, extra=()):
         self.country = None if country=="auto" else country.upper()
         root = Path(directory) if directory else Path(__file__).parent/"countries"
         self.rules = {}
         for path in root.glob("*.json"):
             rule = json.loads(path.read_text(encoding="utf8"))
-            self.rules[rule["code"]] = rule
+            # Formats marked explicit would overlap with other countries, so auto does not try them.
+            if not rule.get("explicit") or rule["code"] == self.country or rule["code"] in extra:
+                self.rules[rule["code"]] = rule
         if self.country and not re.fullmatch("[A-Z]{2}",self.country):
             raise ValueError("Expected alpha-2 country code")
 

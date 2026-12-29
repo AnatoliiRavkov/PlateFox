@@ -684,3 +684,36 @@ A text whose weakest symbol is below 0.5 is now not returned by the profiles wit
 | ua-balanced, one-line photos | 23 / 1 | 23 / 1 |
 
 Modern validation crops, share with a weakest symbol below 0.5: clean crops 0 of 943 correct and 4 of 14 wrong; shrunk to 100 pixels 2 of 940 and 4 of 13; to 60 pixels 10 of 848 and 22 of 73. The shrunk crops are artificial. The limit 0.5 was not tuned.
+
+### Dashcam labels corrected, 2026-12-27
+
+The owner checked the five doubtful labels: in four the label was a typing error and the answer was right; they are corrected. The fifth (H or M) is hard to tell even by eye, its label stays and counts as an error. Same 132 plates, same code and weights; only the labels changed, so this is not an accuracy gain. Only labels that disagreed with ua-dashcam were rechecked, which favors PlateFox; typing errors that match no answer may remain. Older sections keep the figures with the old labels.
+
+| Profile, 132 readable plates | Correct | Wrong | Found, no answer | Not found |
+|---|---:|---:|---:|---:|
+| ua-dashcam | 99 | 6 | 21 | 6 |
+| ua-auto | 57 | 5 | 4 | 66 |
+| ua-balanced | 57 | 3 | 6 | 66 |
+
+### Plates found by ua-dashcam but left without an answer, 2026-12-29
+
+132 readable plates, corrected labels, development data used many times. 27 get no counted answer: 21 found, 6 not found. One of the 6 is in fact read correctly, but its label box is shifted (IoU just under 0.5), so it is not counted; the figures above keep it as lost. Of the 21, 11 have a text below the 0.98 limit (2 right, 9 wrong) and 10 have a weak box without a usable text, so lowering the limit would add more errors than plates. By eye the 10 are small or blurred plates, glare or shadow over the letters, a plate cut by the frame edge, a two-row plate, a private inscription and a foreign or other format. One is large and clear to the eye, with lamps shining above it; contrast stretching reads it.
+
+Rereading these boxes from 13 crops (corners with 0 to 10% margins, plain boxes, wider boxes, contrast stretching), about 100 combinations of crops, votes and limits, right / wrong / on unreadable or unlabeled plates over both trip sets: at 0.99 no voting rule gave more than 1 / 0 / 2; contrast stretching at 0.99 gave 2 / 0 / 2. Two plates of 132, picked among many rules, are within chance. Nothing adopted, the code is unchanged. Single frames are close to their limit with these weights; the next steps are several frames of one drive or new training data.
+
+### Polish profile pl, 2026-12-29
+
+Reader trained by training/train_pl.py for 14 epochs on 2220 Polish crops and 63453 crops of other countries; epoch 13 chosen on Polish validation plates. Crops of the AUTO.RIA OCR EU dataset, one row, rectified by the dataset authors, so this is reading only, without plate search. Profile rule: mean confidence 0.9 and a known Polish or Ukrainian format.
+
+| Set | Plates | Reader alone, exact | Profile correct | Wrong | No answer |
+|---|---:|---:|---:|---:|---:|
+| Official validation | 76 | 74 | 72 | 0 | 4 |
+| Official test, not used for choices | 102 | 95 | 90 | 2 | 10 |
+
+The test set is small: 90 of 102 is 88%, 95% interval about 80 to 93%. The first test run, with training code, gave 94; the library also corrects perspective, which gives 95. The format rule rejects old and unusual plates: 1489 of 1531 Polish training texts fit it.
+
+Country is guessed from the format only. On validation crops of other countries the profile called 65 of 75 Danish, 62 of 64 Norwegian and 42 of 80 Slovenian plates Polish. Use it where Polish and Ukrainian plates are expected.
+
+Ukrainian control, 240 dashcam frames used before: 47 answers, all marked UA, 39 equal to the label; the other 8 are wrong or on unlabeled plates. For Ukrainian plates use a ua- profile. Before the last fix one answer was a Ukrainian plate whose last letter was cut by the box, so it looked Polish. Such texts are now read again with margins; the fix was made on this set.
+
+Krakow video, three fragments of 15 to 20 s at 5 frames per second, checked by eye: 3 Polish and 2 Ukrainian plates read, plus one text from a single frame too blurred to check. Signs and plates cut by the frame edge gave no answer. No recall is claimed: the video has no labels.

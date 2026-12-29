@@ -1,4 +1,6 @@
 # Unreleased
+New experimental profile pl reads one-row Polish plates: PlateRecognizer(model="pl"). On 102 test crops 90 correct, 2 wrong, 10 without an answer. country="PL" checks Polish formats; other profiles do not change.
+
 ua-auto and ua-balanced no longer return a text if one of its symbols has a confidence below 0.5. On 132 labeled dashcam plates wrong answers fell from 9 to 7 and from 8 to 5, correct ones did not change. A recognition_threshold below 0.5 lowers this limit too. For dashcam video use ua-dashcam.
 
 # PlateFox 0.5.1

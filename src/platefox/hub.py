@@ -10,6 +10,7 @@ PROFILES = {
     "ua-auto": ("detector-large", "road", "legacy", "square"),
     "ua-1995": ("detector", "legacy", "square"),
     "ua-dashcam": ("detector", "road"),
+    "pl": ("detector-large", "polish"),
 }
 # Optional parts for the profiles above. Not usable as a model on their own.
 EXTRAS = {"ua-transit": ("transit",)}

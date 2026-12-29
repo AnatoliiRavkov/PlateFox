@@ -199,3 +199,7 @@ platefox-ua-detector-large-v1.onnx (SHA256 32e5014cfb4bd974377394345e61e9440884a
 ### ua-models-v7, published 2026-12-26
 
 platefox-ua-square-v1.onnx (SHA256 d07de9d050c7e15ad056664f426188254f51d7b39f0d5ce64554c7a01d5f5912), reader of two-row UA-1995 plates for ua-auto and ua-1995. training/square1995_data.py and training/train_square1995.py, fine-tuned from the ua-models-v1 legacy reader on two-row crops of the AUTO.RIA Numberplate Options Dataset 2024-05-11 (CC BY 4.0 per its license.txt, Copyright 2018-2024 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOptionsDataset2-2024-05-11.zip) and one-row crops of the UA-1995 OCR dataset 2023-02-06 (CC BY 4.0). Weights license: CC BY 4.0, approved by the owner.
+
+### ua-models-v8, 2026-12-29
+
+platefox-pl-v1.onnx (SHA256 f3b4d6248cb9da6a5e90aef14265e5dd3b64b7c444a39f3225f6a53a36030c76), reader of the pl profile. training/pl_data.py and training/train_pl.py, encoder from the ua-models-v2 OCR family (local/cnn-v8), trained on one-row plates of the AUTO.RIA Numberplate OCR EU Dataset 2023-06-26 (CC BY 4.0, Copyright 2018-2023 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrEu-2023-06-26.zip). Epoch chosen on validation plates; texts of the validation and test splits were kept out of training. Weights license: CC BY 4.0, approved by the owner. NOTICE.txt in the release.
