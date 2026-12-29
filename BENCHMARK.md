@@ -717,3 +717,29 @@ Country is guessed from the format only. On validation crops of other countries 
 Ukrainian control, 240 dashcam frames used before: 47 answers, all marked UA, 39 equal to the label; the other 8 are wrong or on unlabeled plates. For Ukrainian plates use a ua- profile. Before the last fix one answer was a Ukrainian plate whose last letter was cut by the box, so it looked Polish. Such texts are now read again with margins; the fix was made on this set.
 
 Krakow video, three fragments of 15 to 20 s at 5 frames per second, checked by eye: 3 Polish and 2 Ukrainian plates read, plus one text from a single frame too blurred to check. Signs and plates cut by the frame edge gave no answer. No recall is claimed: the video has no labels.
+
+### Joining frames of one drive with ua-dashcam, 2026-12-29
+
+Cached OCR readings of 120 clips of about 2 s, development trips, 63 readable plates on the labeled frames, tracks of platefox.tracker. Readings predate the weak box and margin steps, so only the differences matter. Baseline: two equal readings of at least 0.98 in a track, as read_video does.
+
+| Rule | Correct / wrong / on unreadable, 5 fps | Same, 15 fps |
+|---|---:|---:|
+| Baseline | 46 / 2 / 0 | 49 / 2 / 0 |
+| Best rules that also accept repeated readings below 0.98 (216 tried) | 48 / 3 / 2 | 50 / 2 / 2 |
+| Best rules that join symbols over frames (16 tried) | 46 / 2 / 0 | 49 / 2 / 0 |
+
+Nothing adopted: weaker readings add as many false answers as plates. Reading more frames per second gave 3 more plates at about three times the work, within chance on 63 plates. Of the 17 plates lost at 5 fps, 5 have no reading on the labeled frame, 10 are unsure and 2 wrong; in most unsure and wrong tracks the right text appears in at most two frames.
+
+### Faster video files, 2026-12-29
+i3-8145U (2 cores), Windows, 2 intra-op threads, other programs running, so times vary by 10 to 20 percent. Runs of the variants were interleaved.
+Profile, 40 dashcam photos 1080p: the detector takes 66% of ua-dashcam time (5 inputs per frame), 79% of ua-balanced, 54% of ua-auto. In iter_video of a 1440p60 VP9 file about a third of the time was decoding, one after the other with recognition.
+Krakow video, profile pl, 272 to 280 s, 40 frames, 35 readings, two runs each:
+|version|time, s|CPU time, s|
+|-|-|-|
+|0.5.2|13.7, 14.5|25.6, 25.5|
+|decoding ahead in a thread|10.4, 12.6|22.5, 23.5|
+|the same, network threads do not spin|9.0, 9.7|17.5, 17.0|
+
+Texts, boxes and confidences are equal in all runs. H.264 1080p30 with ua-dashcam, only decoding ahead: 12.8, 11.1 to 11.1, 9.5 s (no plates in that clip, so it says nothing about answers).
+Photos without spinning, 24 dashcam frames, 3 rounds: equal answers, CPU time per frame 252 to 148 ms (ua-dashcam), 98 to 58 (ua-balanced), 205 to 95 (ua-auto); the best time per frame is unchanged. With one thread, the default, there are no idle workers, so only decoding ahead helps.
+Tried and not adopted: FFmpeg automatic threads (no clear gain here), feeding dashcam tiles one by one (within noise), skipping UA-1995 rereads where the modern text wins against any 1995 text (equal answers on 120 frames and 895 crops, but ua-auto P95 only 436 to 431 ms).

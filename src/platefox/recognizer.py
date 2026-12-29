@@ -193,8 +193,6 @@ class PlateRecognizer:
                     or not self.fast):
                 raise ValueError("Field OCR requires OpenCV, a corner detector and compatible compact OCR")
             self.field_net = field
-            for network in (detector, ocr, self.compact_net, field):
-                network.allow_spinning = False
         self.rectifier = PlateRectifier(padding)
         self.corner_net = Network(corner_model,manager,device,intra_op_num_threads,inter_op_num_threads) if corner_model else None
         self.validator = PlateValidator(country,countries_dir,("PL",) if self._known_formats else ()) if validate else None
