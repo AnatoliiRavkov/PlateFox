@@ -28,7 +28,8 @@ class Network:
         self.cfg, self.path = manager.resolve(manifest)
         self.name = provider(device)
         self.intra, self.inter = intra, inter
-        self.allow_spinning = True
+        # Idle workers spinning for the next call only take the CPU from other networks and the video decoder.
+        self.allow_spinning = False
         self.session = None
         self.mutex = Lock()
 

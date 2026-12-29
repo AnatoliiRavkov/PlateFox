@@ -10,7 +10,7 @@ from time import monotonic
 
 import numpy as np
 
-from .stream import frames, latest
+from .stream import ahead, frames, latest
 from .tracker import Tracker, vote
 from .types import PlateResult
 
@@ -109,8 +109,8 @@ def iter_video(recognizer, source, fps: float | None = 5., roi: Roi | None = Non
     if live:
         iterator = latest(source, recognizer.stop, timeout, reconnect, defer_conversion=deferred)
     else:
-        iterator = frames(source, timeout, None if all_frames else fps, recognizer.stop, with_time=True,
-                          start=start, end=end)
+        iterator = ahead(frames(source, timeout, None if all_frames else fps, recognizer.stop, with_time=True,
+                                start=start, end=end), recognizer.stop)
     begin, due, index = monotonic(), 0., -1
     last: list[PlateResult] = []
     try:

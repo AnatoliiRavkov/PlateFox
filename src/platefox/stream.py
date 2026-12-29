@@ -76,6 +76,49 @@ def frames(source, timeout=5., fps=None, stop=None, defer_conversion=False, with
             yield (t, pixels) if with_time else pixels
 
 
+def ahead(iterator, stop, size=2):
+    """Run a file decoder in its own thread, so the next frames are ready when recognition ends.
+
+    Keeps every item and its order. At most ``size`` items wait in memory. Errors reach the caller.
+    """
+    done = Event()
+    queue = Queue(maxsize=size)
+
+    def put(item):
+        while not done.is_set():
+            try:
+                queue.put(item, timeout=.1)
+                return True
+            except Full:
+                continue
+        return False
+
+    def reader():
+        try:
+            with closing(iterator):
+                for item in iterator:
+                    if not put((item, None)):
+                        return
+        except BaseException as exc:  # noqa: BLE001 - raised again in the caller's thread
+            put((None, exc))
+        else:
+            put(None)
+
+    worker = Thread(target=reader, daemon=True)
+    worker.start()
+    try:
+        while (entry := queue.get()) is not None:
+            if stop.is_set():
+                return
+            item, error = entry
+            if error is not None:
+                raise error
+            yield item
+    finally:
+        done.set()
+        worker.join()
+
+
 def latest(source,stop,timeout,reconnect,defer_conversion=False):
     """Bound live latency to one queued frame. Never log the source URL."""
     done = Event()
@@ -131,7 +174,7 @@ def stream(recognizer,source,fps=None,reconnect=True,timeout=5.,reuse_identical=
     live = isinstance(source,int) or "://" in str(source)
     tracker = Tracker(**options)
     deferred = live and not isinstance(source,int)
-    iterator = latest(source,recognizer.stop,timeout,reconnect,defer_conversion=deferred) if live else frames(source,timeout,fps,recognizer.stop,with_time=True)
+    iterator = latest(source,recognizer.stop,timeout,reconnect,defer_conversion=deferred) if live else ahead(frames(source,timeout,fps,recognizer.stop,with_time=True),recognizer.stop)
     previous = None
     cached = []
     due = 0.
