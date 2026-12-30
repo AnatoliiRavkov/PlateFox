@@ -1,3 +1,6 @@
+# Unreleased
+ua-auto is faster on hard frames with the same answers: a UA-1995 text is not read again when the modern text is sure. On 240 dashcam photos the slowest 5 percent took from 135-139 ms to 73-96 ms, on 2 cores with 2 threads.
+
 # PlateFox 0.5.3
 Video files are read faster with the same answers: the next frames are decoded while the current one is recognized, and idle network threads no longer spin. With --threads 2 an 8 s 1440p clip took 9.4 s instead of 14.1 s on a 2-core laptop and a third less CPU time.
 

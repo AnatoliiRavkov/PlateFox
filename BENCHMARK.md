@@ -743,3 +743,22 @@ Krakow video, profile pl, 272 to 280 s, 40 frames, 35 readings, two runs each:
 Texts, boxes and confidences are equal in all runs. H.264 1080p30 with ua-dashcam, only decoding ahead: 12.8, 11.1 to 11.1, 9.5 s (no plates in that clip, so it says nothing about answers).
 Photos without spinning, 24 dashcam frames, 3 rounds: equal answers, CPU time per frame 252 to 148 ms (ua-dashcam), 98 to 58 (ua-balanced), 205 to 95 (ua-auto); the best time per frame is unchanged. With one thread, the default, there are no idle workers, so only decoding ahead helps.
 Tried and not adopted: FFmpeg automatic threads (no clear gain here), feeding dashcam tiles one by one (within noise), skipping UA-1995 rereads where the modern text wins against any 1995 text (equal answers on 120 frames and 895 crops, but ua-auto P95 only 436 to 431 ms).
+
+### Faster ua-auto on hard frames, 2026-12-29
+On the slowest 15% of 120 dashcam photos the two OCR networks took about half of the time, split about evenly: repeated views of the UA-1995 reader (over 100 per crop) and the modern one, whose five views were computed twice.
+Rule: no UA-1995 rereads if the modern text has a mean confidence of at least 0.9 and the prefix margin prefers it. Simulated on stored readings, final answers changed / rereads skipped:
+|crops|rule|no rereads at all|
+|-|-|-|
+|979 UA-1995 validation|0 / 1 of 83|40 (37 correct fewer)|
+|1000 modern validation|0 / 538 of 549|1|
+|167 dashcam crops|0 / 80 of 132|5|
+
+Limits 0.8 and 0.95 gave the same answers, 0.7 lost two UA-1995 plates. The modern reader also no longer computes its five views twice; this cannot change a text.
+Before / after in the full pipeline, 2 threads, i3-8145U, one after the other, ms:
+|set|mean|median|P95|
+|-|-|-|-|
+|120 dashcam photos|38.8 / 30.5|24.4 / 24.6|139 / 73|
+|120 other dashcam photos|46.8 / 38.0|26.9 / 27.8|135 / 96|
+|615 UA-1995 test crops, OCR only|34.4 / 26.2|31.0 / 23.3|56 / 47|
+
+Texts, boxes and confidences are equal on all of these, on 686 modern test crops and on the 214 photos of two-row plates. The dashcam photos were also used to look at the rule; the test crops were not, but they are reused data. Crops where the modern reader is unsure are as slow as before.
