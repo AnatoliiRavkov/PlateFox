@@ -1,4 +1,4 @@
-# PlateFox 0.5.4
+# PlateFox 0.5.5
 
 PlateVision is now PlateFox. Install it from PyPI in a fresh environment. The old Python imports and CLI still work. Avoid installing both distributions in one environment.
 
