@@ -1,4 +1,4 @@
-# Unreleased
+# PlateFox 0.5.4
 ua-auto is faster on hard frames with the same answers: a UA-1995 text is not read again when the modern text is sure. On 240 dashcam photos the slowest 5 percent took from 135-139 ms to 73-96 ms, on 2 cores with 2 threads.
 
 # PlateFox 0.5.3
