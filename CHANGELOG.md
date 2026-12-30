@@ -1,4 +1,4 @@
-# Unreleased
+# PlateFox 0.5.3
 Video files are read faster with the same answers: the next frames are decoded while the current one is recognized, and idle network threads no longer spin. With --threads 2 an 8 s 1440p clip took 9.4 s instead of 14.1 s on a 2-core laptop and a third less CPU time.
 
 # PlateFox 0.5.2
