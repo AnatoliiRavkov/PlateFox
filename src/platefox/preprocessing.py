@@ -53,14 +53,32 @@ def read_bgr(source: Source) -> np.ndarray:
     return frame
 
 
-def bgr_tensor(frame: np.ndarray, cfg: dict):
+def wide_size(w: int, h: int, side: int, limit: int) -> tuple[int, int, int, int] | None:
+    """Input width and height and the frame offset, or None unless it saves a fifth of a square input.
+
+    The short side gets 16 pixels of margin and is a multiple of 32, as the detector needs.
+    """
+    short = -(-(max(1, round(min(w, h) * side / max(w, h))) + 16) // 32) * 32
+    if side * short > .8 * limit:
+        return None
+    return (side, short, 0, 16) if w >= h else (short, side, 16, 0)
+
+
+def wide_tensor(frame: np.ndarray, cfg: dict, side: int):
+    """Like bgr_tensor, but a wide frame gets a larger picture instead of empty bars."""
+    h, w = frame.shape[:2]
+    size = wide_size(w, h, side, cfg["size"][0] * cfg["size"][1])
+    return bgr_tensor(frame, cfg) if size is None else bgr_tensor(frame, {**cfg, "size": size[:2]}, size[2:])
+
+
+def bgr_tensor(frame: np.ndarray, cfg: dict, offset: tuple[int, int] | None=None):
     """Resize BGR first, then pack directly into a contiguous CHW tensor."""
     import cv2
     h, w = frame.shape[:2]
     tw, th = cfg["size"]
     ratio = min(tw / w, th / h)
     rw, rh = max(1, round(w * ratio)), max(1, round(h * ratio))
-    x, y = (tw - rw) // 2, (th - rh) // 2
+    x, y = offset or ((tw - rw) // 2, (th - rh) // 2)
     resized = cv2.resize(frame, (rw, rh), interpolation=cv2.INTER_LINEAR)
     if cfg["color"]=="GRAY":
         blob=np.full((1,th,tw),114*cfg["scale"],dtype=np.float32)

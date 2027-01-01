@@ -1,3 +1,6 @@
+# Unreleased
+ua-balanced and ua-auto read more plates in wide frames (16:9 and wider, also portrait phone video) and take less time: the detector gets a 576x352 picture instead of a 512x512 square with empty bars. On 132 labeled dashcam plates from one camera: 58 to 67 read exactly, wrong 3 to 4 (ua-balanced) and 5 to 5 (ua-auto). On video from another camera more plates were found, but not more read. 4:3 photos and other profiles do not change. CPU only.
+
 # PlateFox 0.5.6
 ua-dashcam takes about 15 percent less time per 1080p photo: the road area is searched in three tiles instead of four. On 132 labeled dashcam plates 100 were read exactly before and after, wrong answers went from 6 to 7. An explicit tile_size keeps the old overlap.
 
