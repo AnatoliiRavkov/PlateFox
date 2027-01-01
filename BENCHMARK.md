@@ -804,3 +804,14 @@ Final code alone on the idle PC, 2 threads, mean / median / P95 ms: ua-balanced 
 The gain is on both halves: 28 to 33 and 30 to 34. Fifteen plates were gained and six lost. Without a margin above the frame the detector loses plates. ua-auto on the same photos: 58 / 5 to 67 / 5.
 Another camera, 150 frames of the Krakow video, profile pl, no labels: 76 to 84 boxes, 37 to 36 answers. So more plates are found there, but not more are read; pl keeps the square.
 4:3 photos gain nothing (ua-auto, 57 photos with UA-1995 plates: 37 / 1 to 34 / 0; 29 one-line photos: 24 to 24), so the new input is used only where it saves at least a fifth of the pixels. ua-dashcam with 512x288 for the whole-frame pass: equal answers, 7% faster, not adopted yet.
+
+### Wide detector input in the other profiles, 2027-01-01
+The size found for ua-balanced (576), not tuned again; ua-dashcam keeps its scale (512, 512x320 for a 16:9 picture). The same 240 dashcam photos and 132 plates of one camera, used many times, 1 thread, two processes in parallel, square to wide:
+|profile|exact|wrong|gained / lost|mean ms|
+|-|-|-|-|-|
+|ua-accurate|58 to 65|3 to 4|15 / 8|296 to 283|
+|ua-nano|28 to 35|26 to 25|12 / 5|27.0 to 22.0|
+|ua-dashcam, 1080p|100 to 100|7 to 7|0 / 0|143 to 138|
+|ua-dashcam, photos reduced to 720p|75 to 77|5 to 4|5 / 3|85 to 65|
+
+ua-accurate on the 31 wide photos of compact plates: 31 to 31; answers that match no label on dashcam photos 4 to 5. ua-1995 is not changed: there are no wide photos of such plates to measure. The gain is not checked on another camera.

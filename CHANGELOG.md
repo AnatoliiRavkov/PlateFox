@@ -1,3 +1,6 @@
+# Unreleased
+The detector input in the shape of a wide frame now also works in ua-accurate, ua-nano and ua-dashcam. On 132 labeled dashcam plates from one camera: ua-accurate 58 to 65 read exactly, wrong 3 to 4; ua-nano 28 to 35, wrong 26 to 25, and 18 percent less time. ua-dashcam keeps its answers on 1080p and takes 4 percent less time; on the same photos reduced to 720p it takes 24 percent less, with a few other answers. 4:3 photos do not change. CPU only.
+
 # PlateFox 0.5.7
 ua-balanced and ua-auto read more plates in wide frames (16:9 and wider, also portrait phone video) and take less time: the detector gets a 576x352 picture instead of a 512x512 square with empty bars. On 132 labeled dashcam plates from one camera: 58 to 67 read exactly, wrong 3 to 4 (ua-balanced) and 5 to 5 (ua-auto). On video from another camera more plates were found, but not more read. 4:3 photos and other profiles do not change. CPU only.
 
