@@ -6,6 +6,8 @@ import onnxruntime as ort
 
 PROVIDERS = {"cuda": "CUDA", "directml": "Dml", "coreml": "CoreML", "openvino": "OpenVINO", "cpu": "CPU"}
 LOG = logging.getLogger(__name__)
+# Height and width of 512 in an ONNX input shape, and the same bytes with symbolic names instead.
+FIXED_SIDES, FREE_SIDES = b"\x0a\x03\x08\x80\x04"*2, b"\x0a\x03\x12\x01H\x0a\x03\x12\x01W"
 
 
 def provider(device: str) -> str:
@@ -30,6 +32,8 @@ class Network:
         self.intra, self.inter = intra, inter
         # Idle workers spinning for the next call only take the CPU from other networks and the video decoder.
         self.allow_spinning = False
+        # Long side for photos that are not square, see preprocessing.wide_tensor. CPU only.
+        self.wide: int | None = None
         self.session = None
         self.mutex = Lock()
 
@@ -45,8 +49,16 @@ class Network:
                 opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
                 if self.name == "DmlExecutionProvider":
                     opts.enable_mem_pattern = False
+                source: str | bytes = str(self.path)
+                if self.wide:
+                    # The network is fully convolutional; only the declared input shape is fixed.
+                    raw = self.path.read_bytes()
+                    if raw.count(FIXED_SIDES) == 1:
+                        source = raw.replace(FIXED_SIDES, FREE_SIDES)
+                    else:
+                        self.wide = None
                 try:
-                    self.session = ort.InferenceSession(str(self.path), opts, providers=[self.name])
+                    self.session = ort.InferenceSession(source, opts, providers=[self.name])
                 except (RuntimeError, ValueError, ort.capi.onnxruntime_pybind11_state.Fail):
                     if self.name == "CPUExecutionProvider":
                         raise
@@ -64,9 +76,13 @@ class Network:
                  "tensor(uint8)":np.uint8,"tensor(int8)":np.int8}[inp.type]
         fixed = isinstance(inp.shape[0], int)
         step = inp.shape[0] if fixed else 32
-        for i in range(0, len(items), step):
+        i = 0
+        while i < len(items):
             group = items[i:i+step]
-            n = len(group)
+            # Inputs of one batch share a shape.
+            n = next((k for k,a in enumerate(group) if a.shape != group[0].shape),len(group))
+            group = group[:n]
+            i += n
             if n == 1 and (not fixed or step == 1):
                 batch = np.ascontiguousarray(group[0], dtype=dtype)[None]
             else:

@@ -1,7 +1,7 @@
 import numpy as np
 
 from .geometry import letterbox
-from .preprocessing import bgr_tensor, plate_features, spans
+from .preprocessing import bgr_tensor, plate_features, spans, wide_tensor
 from .runtime import tensor
 from .types import Detection
 
@@ -268,6 +268,10 @@ class PlateDetector:
         """Batch across frames or overlapping tiles and merge by frame."""
         results = [[] for _ in images]
         cfg = self.net.cfg
+        side = getattr(self.net, "wide", None)
+        if side:
+            self.net.load()  # drops the option if the model does not allow it
+            side = self.net.wide
         tasks, inputs = [], []
         sizes = []
         for i,im in enumerate(images):
@@ -283,7 +287,7 @@ class PlateDetector:
                 whole = (x,y,r,b) == (0,0,width,height)
                 if bgr:
                     tile = im if whole else im[y:b, x:r]
-                    data, transform = bgr_tensor(tile, cfg)
+                    data, transform = wide_tensor(tile, cfg, side) if side else bgr_tensor(tile, cfg)
                 else:
                     tile = im if whole else im.crop((x,y,r,b))
                     padded, transform = letterbox(tile,cfg["size"])

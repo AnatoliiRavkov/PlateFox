@@ -165,7 +165,8 @@ def main(argv=None):
                 if net is None:
                     continue
                 session = net.load()
-                shape = [x if isinstance(x,int) else 1 for x in session.get_inputs()[0].shape[1:]]
+                sides = dict(zip("WH",net.cfg.get("size") or ()))  # named in a detector with a free input size
+                shape = [x if isinstance(x,int) else sides.get(x,1) for x in session.get_inputs()[0].shape[1:]]
                 list(net.run([np.zeros(shape)]))
             print(json.dumps({"python": sys.version,"os": platform.platform(),"arch": platform.machine(),
                                   "ort": ort.__version__,"opencv": cv,"providers": ort.get_available_providers(),

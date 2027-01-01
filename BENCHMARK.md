@@ -787,3 +787,20 @@ Six photos have other texts. The overlap falls from 320 to 120 pixels, so 60 lab
 |center of the new overlap, the worst place|190 / 9|188 / 12|
 
 Used only with the default tile_size of ua-dashcam. Tried and not adopted: turning the frame grey once before the five resizes (117.7 to 116.0 ms, within noise, and a few other texts).
+
+### Detector input in the shape of the frame, 2027-01-01
+A 16:9 frame fills only 56% of the 512x512 detector input. The networks are fully convolutional, so the same weights run on other sizes; only the declared input shape is replaced when the model is loaded. ua-balanced, 240 dashcam photos 1080p of one camera (used many times), 1 thread, two processes:
+|input|exact / wrong of 132|mean ms, tuning / later trips|
+|-|-|-|
+|512x512, before|58 / 3|78.8 / 81.4|
+|512x288|50 / 3|48.3 / 50.5|
+|512x352|57 / 3|59.6 / 59.6|
+|576x352, adopted|67 / 4|68.4 / 72.3|
+|640x384|70 / 10|75.2 / 86.3|
+|640x640|72 / 9|119.9 / 126.9|
+
+Final code alone on the idle PC, 2 threads, mean / median / P95 ms: ua-balanced 32.6 / 28.1 / 55.1 to 28.3 / 22.6 / 59.7, ua-auto 46.3 / 32.6 / 116.5 to 43.9 / 26.2 / 124.3. The slowest photos do not get faster: more plates are found and read.
+
+The gain is on both halves: 28 to 33 and 30 to 34. Fifteen plates were gained and six lost. Without a margin above the frame the detector loses plates. ua-auto on the same photos: 58 / 5 to 67 / 5.
+Another camera, 150 frames of the Krakow video, profile pl, no labels: 76 to 84 boxes, 37 to 36 answers. So more plates are found there, but not more are read; pl keeps the square.
+4:3 photos gain nothing (ua-auto, 57 photos with UA-1995 plates: 37 / 1 to 34 / 0; 29 one-line photos: 24 to 24), so the new input is used only where it saves at least a fifth of the pixels. ua-dashcam with 512x288 for the whole-frame pass: equal answers, 7% faster, not adopted yet.
