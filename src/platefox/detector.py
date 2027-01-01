@@ -93,12 +93,16 @@ def rows(outputs):
                 yield row[:4],row[4],row[5:].reshape(4,2) if len(row)==13 else None
 
 
-def tile_starts(length: int, size: int | None) -> list[int]:
-    """Cover an axis with overlapping full tiles, aligning the last to the edge."""
+def tile_starts(length: int, size: int | None, stride: float=.75) -> list[int]:
+    """Cover an axis with overlapping full tiles, aligning the last to the edge.
+
+    ``stride`` is the largest step between tiles as a part of ``size``.
+    """
     if not size or length <= size:
         return [0]
     last = length - size
-    count = (last + int(size*.75) - 1) // int(size*.75)
+    step = int(size*stride)
+    count = (last + step - 1) // step
     return [round(i * last / count) for i in range(count+1)]
 
 
@@ -135,7 +139,7 @@ def low_light(im, limit=100.):
 class PlateDetector:
     """Run the connected-component classifier or an end-to-end detector."""
     def __init__(self, network, threshold=.4, iou_threshold=.45, tile_size=None, zoom_threshold=.1,
-                 tile_roi=None):
+                 tile_roi=None, tile_stride=.75):
         self.net, self.threshold, self.iou, self.tile = network, threshold, iou_threshold, tile_size
         if not 0 < zoom_threshold <= 1:
             raise ValueError("zoom_threshold must be in (0, 1]")
@@ -148,6 +152,7 @@ class PlateDetector:
             if len(tile_roi) != 4 or not (0 <= tile_roi[0] < tile_roi[2] <= 1 and 0 <= tile_roi[1] < tile_roi[3] <= 1):
                 raise ValueError("tile_roi must be (left, top, right, bottom) fractions in [0, 1]")
         self.roi = tile_roi
+        self.stride = tile_stride
 
     def _windows(self, width, height):
         """Crops to search: the frame, its tiles, or the frame plus tiles inside ``tile_roi``."""
@@ -156,7 +161,8 @@ class PlateDetector:
         l, t, r, b = self.roi or (0, 0, 1, 1)
         l, t, r, b = round(l*width), round(t*height), round(r*width), round(b*height)
         tiles = [(l+x, t+y, min(l+x+self.tile, r), min(t+y+self.tile, b))
-                 for y in tile_starts(b-t, self.tile) for x in tile_starts(r-l, self.tile)]
+                 for y in tile_starts(b-t, self.tile, self.stride)
+                 for x in tile_starts(r-l, self.tile, self.stride)]
         tiles = [w for w in tiles if w[0] < w[2] and w[1] < w[3]]
         whole = (0, 0, width, height)
         return [whole] + [w for w in tiles if w != whole] if self.roi else tiles
@@ -175,7 +181,8 @@ class PlateDetector:
         """Single original pass at ``floor`` reused for both output and retry support."""
         if self.net.cfg["decoder"] == "region" or self.threshold <= floor:
             return self.detect_batch(images)
-        weak = PlateDetector(self.net, floor, self.iou, self.tile, tile_roi=self.roi).detect_batch(images)
+        weak = PlateDetector(self.net, floor, self.iou, self.tile, tile_roi=self.roi,
+                             tile_stride=self.stride).detect_batch(images)
         groups = [[d for d in g if d.confidence >= self.threshold] for g in weak]
         return self.retry_low_light(images, groups, limit, floor, weak)
 
@@ -197,7 +204,7 @@ class PlateDetector:
                 enhanced.append(lifted)
         if not indices:
             return groups
-        low = PlateDetector(self.net, floor, self.iou, self.tile, tile_roi=self.roi)
+        low = PlateDetector(self.net, floor, self.iou, self.tile, tile_roi=self.roi, tile_stride=self.stride)
         if weak is None:
             found = low.detect_batch([images[i] for i in indices] + enhanced)
             originals, lifted = found[:len(indices)], found[len(indices):]
