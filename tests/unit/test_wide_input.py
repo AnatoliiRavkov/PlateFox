@@ -48,7 +48,8 @@ def test_mixed_shapes_keep_their_order():
     assert batches == [(2, 1, 2, 2), (1, 1, 2, 4), (1, 1, 2, 2)]
 
 
-@pytest.mark.parametrize("profile, side", [("ua-balanced", 576), ("ua-auto", 576), ("ua-dashcam", None)])
+@pytest.mark.parametrize("profile, side", [("ua-balanced", 576), ("ua-accurate", 576), ("ua-dashcam", 512),
+                                           ("ua-1995", None)])
 def test_profiles(profile, side):
     try:
         reader = PlateRecognizer(model=profile, model_dir="local/hub-installed", offline=True, device="cpu")

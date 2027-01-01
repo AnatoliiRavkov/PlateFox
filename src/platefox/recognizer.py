@@ -23,7 +23,8 @@ RED_FLOOR, RED_SURE = .2, .95
 # on nearly square crops the limit is the one for steep plates.
 SURE_1995, SQUARE_SURE_1995 = .9, .95
 # Long side of the detector input for photos that are not square, chosen on dashcam photos (BENCHMARK.md).
-WIDE_SIDE = 576
+# ua-dashcam keeps its scale and only drops the empty bars: small plates are found in the tiles.
+WIDE_SIDE = {"ua-balanced": 576, "ua-auto": 576, "ua-accurate": 576, "ua-nano": 576, "ua-dashcam": 512}
 # A symbol below this is more likely wrong than right, whatever the mean confidence of the text.
 SURE_SYMBOL = .5
 
@@ -152,8 +153,8 @@ class PlateRecognizer:
                          for path in paths]
         self.detector = PlateDetector(detector,detection_threshold,iou_threshold,tile_size,zoom_threshold,tile_roi,
                                       tile_stride)
-        if model in ("ua-balanced","ua-auto") and detector.name == "CPUExecutionProvider":
-            detector.wide = WIDE_SIDE
+        if isinstance(model,str) and detector.name == "CPUExecutionProvider":
+            detector.wide = WIDE_SIDE.get(model)
         if preprocessing not in ("opencv", "pillow"):
             raise ValueError("Expected preprocessing='pillow' or 'opencv'")
         cfg = detector.cfg
