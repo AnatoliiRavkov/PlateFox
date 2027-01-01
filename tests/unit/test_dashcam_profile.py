@@ -53,6 +53,7 @@ def test_presets():
     with reader(model="ua-dashcam") as r:
         assert r.threshold == .98 and r.weak_box_ocr == .98
         assert r.detector.tile == 720 and tuple(r.detector.roi) == (0, .28, 1, .94)
+        assert [w[0] for w in r.detector._windows(1920, 1080)] == [0, 0, 600, 1200]
 
 
 @installed
@@ -61,3 +62,4 @@ def test_explicit_values_win():
                 weak_box_ocr=1.) as r:
         assert r.threshold == .7 and r.weak_box_ocr == 1.
         assert r.detector.tile == 960 and tuple(r.detector.roi) == (0, 0, 1, 1)
+        assert r.detector.stride == .75

@@ -772,3 +772,18 @@ i3-8145U (2 cores, 4 logical), 24 dashcam photos, two rounds in opposite order, 
 |ua-auto|98 / 289|84 / 214|61 / 147|
 
 Krakow video, profile pl, 5 s, two runs: 1 thread 8.7 s (the first run, 22.4 s, was also reading the file from a cold disk cache), 2 threads 6.8 and 7.1 s, 4 threads 9.8 and 9.4 s: decoding needs a core too. Texts, boxes and confidences are equal for every thread count. The command now defaults to 2; the library stays at 1, since several readers may run side by side.
+
+### Three tiles instead of four in ua-dashcam, 2027-01-01
+i3-8145U, 2 threads. On 40 dashcam photos the detector took 70% of the time (5 passes per 1080p frame), OCR 15%. 240 photos of the tuning and later trips (used many times), variants in rotating order on every photo:
+|tiles|exact / wrong of 132|mean / median / P95 ms|
+|-|-|-|
+|4, step 400|100 / 6|117.7 / 82.0 / 298.6|
+|3, step 600|100 / 7|100.0 / 67.7 / 253.2|
+
+Six photos have other texts. The overlap falls from 320 to 120 pixels, so 60 labeled plates were moved and scaled to 90, 130, 180 and 260 pixels (240 views per row; 1 thread):
+|position|4 tiles, exact / wrong|3 tiles|
+|-|-|-|
+|random|188 / 9|189 / 9|
+|center of the new overlap, the worst place|190 / 9|188 / 12|
+
+Used only with the default tile_size of ua-dashcam. Tried and not adopted: turning the frame grey once before the five resizes (117.7 to 116.0 ms, within noise, and a few other texts).

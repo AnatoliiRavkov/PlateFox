@@ -1,3 +1,6 @@
+# Unreleased
+ua-dashcam takes about 15 percent less time per 1080p photo: the road area is searched in three tiles instead of four. On 132 labeled dashcam plates 100 were read exactly before and after, wrong answers went from 6 to 7. An explicit tile_size keeps the old overlap.
+
 # PlateFox 0.5.5
 The platefox command now uses 2 CPU threads by default instead of 1 (--threads 1 restores the old behavior). Answers do not change; ua-dashcam photos took 107 ms instead of 172 ms on average on a 2-core laptop. The default of PlateRecognizer is still 1.
 

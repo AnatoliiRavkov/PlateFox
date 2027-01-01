@@ -59,6 +59,7 @@ class PlateRecognizer:
         from .hub import PROFILES
         manager = ModelManager(model_dir,offline,auto_download)
         self._margin_retry = False
+        tile_stride = .75
         self._known_formats = model=="pl"  # a Polish text must look like a plate: signs and cut plates do not
         if isinstance(model,str) and model in PROFILES:
             if any((ua_standard,ua_sequence,ocr_manifest,detector_manifest,secondary_ocr,
@@ -78,7 +79,9 @@ class PlateRecognizer:
             square_1995_manifest=square_1995_manifest or assets.get("square")
             if model=="ua-dashcam":
                 # Selected on dashcam dev trips (BENCHMARK.md). tile_roi=(0, 0, 1, 1) tiles the whole frame.
-                tile_size=720 if tile_size is None else tile_size
+                if tile_size is None:
+                    # Three tiles across a 1080p frame instead of four; the whole-frame pass finds wide plates.
+                    tile_size,tile_stride = 720,.84
                 tile_roi=(0,.28,1,.94) if tile_roi is None else tile_roi
                 recognition_threshold=.98 if recognition_threshold is None else recognition_threshold
                 weak_box_ocr=.98 if weak_box_ocr is None else weak_box_ocr  # 1.0 switches it off in practice
@@ -145,7 +148,8 @@ class PlateRecognizer:
             paths = [paths[0],BUILTIN/("ua_sequence.json" if ua_sequence else "ua_standard.json")]
         detector, ocr = [Network(path,manager,device,intra_op_num_threads,inter_op_num_threads)
                          for path in paths]
-        self.detector = PlateDetector(detector,detection_threshold,iou_threshold,tile_size,zoom_threshold,tile_roi)
+        self.detector = PlateDetector(detector,detection_threshold,iou_threshold,tile_size,zoom_threshold,tile_roi,
+                                      tile_stride)
         if preprocessing not in ("opencv", "pillow"):
             raise ValueError("Expected preprocessing='pillow' or 'opencv'")
         cfg = detector.cfg
@@ -255,7 +259,8 @@ class PlateRecognizer:
             groups = det.detect_low_light(frames)
         elif weak is not None and detector is None and det.threshold > floor:
             # One pass at the floor: NMS keeps stronger boxes, so the strong set is unchanged.
-            found = PlateDetector(det.net,floor,det.iou,det.tile,det.zoom_threshold,det.roi).detect_batch(frames)
+            found = PlateDetector(det.net,floor,det.iou,det.tile,det.zoom_threshold,det.roi,
+                                  det.stride).detect_batch(frames)
             groups = [[d for d in g if d.confidence >= det.threshold] for g in found]
             weak[:] = [[d for d in g if d.confidence < det.threshold] for g in found]
         else:

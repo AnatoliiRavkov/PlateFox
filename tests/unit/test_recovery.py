@@ -15,6 +15,8 @@ def test_tiling_avoids_partial_edge():
     assert tile_starts(960, 576) == [0, 384]
     assert tile_starts(576, 576) == [0]
     assert tile_starts(300, 576) == [0]
+    assert tile_starts(1920, 720) == [0, 400, 800, 1200]
+    assert tile_starts(1920, 720, .84) == [0, 600, 1200]
     starts = tile_starts(1920, 640)
     assert starts[-1] == 1280
     assert all(0 < b - a <= 480 for a, b in itertools.pairwise(starts))
