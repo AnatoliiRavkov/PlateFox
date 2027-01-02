@@ -105,6 +105,8 @@ class PlateRecognizer:
             if model=="ua-accurate":
                 compact_ocr_manifest=assets["compact"]
                 field_ocr_manifest=assets["fields"]
+                # Below 0.9 no reading on the earlier dashcam and compact photos was right (BENCHMARK.md).
+                recognition_threshold=.9 if recognition_threshold is None else recognition_threshold
                 adaptive_zoom=three_row_retry=True
                 field_candidates=6 if field_candidates is None else field_candidates
                 zoom_threshold=.25 if zoom_threshold==.1 else zoom_threshold

@@ -1,6 +1,8 @@
 # Unreleased
 ua-accurate takes 7 to 9 percent less time with exactly the same answers: 8-bit crops are normalized by a table of 256 values, their percentiles come from a histogram.
 
+ua-accurate now drops readings with confidence below 0.9 (was 0.7); recognition_threshold=0.7 brings the old behavior back. On 483 earlier photos no correct answer was lost and wrong ones went from 10 to 7. On new dashcam trips: 37 exact before and after, wrong 6 to 5.
+
 # PlateFox 0.5.10
 The option int8=True (--int8) also works with ua-dashcam and ua-nano; run `platefox models download ua-int8` again after the upgrade. On 240 dashcam photos from one camera on a laptop with AVX2 ua-dashcam took 13 percent less time with the same 100 exact answers of 132 and 6 wrong instead of 7; ua-nano 12 percent less with 37 exact instead of 35. ua-accurate refuses the option: with INT8 networks it made twice as many mistakes on compact plates.
 

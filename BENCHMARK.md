@@ -890,3 +890,27 @@ Answers, scores, boxes and alternatives are equal on all 483 photos (240 dashcam
 |-|-|-|
 |60 dashcam|214.4 to 199.5|303.9 to 276.0|
 |72 compact|132.4 to 121.1|194.7 to 179.7|
+
+## New dashcam trips, 2027-01-02
+
+160 frames from 32 trips never used before, same camera as the earlier sets: half night, half picked at random and half where a tiled search suspected a plate. 163 labeled plates, 74 readable, 65 different. The comparison script (`benchmarks/dashcam_judge.py`) was fixed before the labels existed and was run once. Nine label typos were corrected from the images before any profile was run; with the labels as first typed, ua-dashcam gets 50 instead of 55 and ua-accurate 33 instead of 37.
+
+Cells are exact / wrong answers out of 74 readable plates, and mean time per frame on an i3-8145U with one thread.
+
+| Profile | Square input | Wide input | Wide, INT8 |
+|---|---|---|---|
+| ua-dashcam | 55 / 2, 190 ms | 55 / 2, 176 ms | 56 / 2, 160 ms |
+| ua-auto | 30 / 1, 67 ms | 37 / 1, 60 ms | 36 / 2, 53 ms |
+| ua-balanced | 30 / 1, 79 ms | 37 / 1, 67 ms | 36 / 2, 51 ms |
+| ua-accurate | 30 / 0, 318 ms | 37 / 6, 290 ms | not offered |
+| ua-nano | 12 / 11, 24 ms | 26 / 18, 20 ms | 23 / 14, 17 ms |
+
+- Square to wide, plates gained / lost (exact sign test): ua-auto and ua-balanced 9 / 2 (p = 0.065), ua-accurate 8 / 1 (0.039), ua-nano 14 / 0 (below 0.001), ua-dashcam 0 / 0. No correction for several comparisons; ua-auto and ua-balanced share networks and are not independent.
+- Wide to INT8: at most 3 plates either way, no significant difference. A set of this size cannot exclude a small loss.
+- ua-accurate gives more wrong answers with the wide input: 6 against 0, five of them with one wrong symbol, combined detection and reading confidence 0.37-0.52.
+- ua-dashcam stays silent on 17 readable plates; on 13 of them the detector had found the plate.
+- One camera and one region. The targeted half is easier than random driving frames, so the share of read plates is not an expected rate on the road.
+
+## ua-accurate reading threshold, 2027-01-02
+
+Default recognition_threshold 0.7 to 0.9, chosen on earlier sets only, both values run inside the library. 214 compact plates: 209 exact both, wrong 4 to 3. 240 dashcam frames: 65 exact both, wrong 4 to 2, readings of unreadable plates 3 to 2. 29 one-line photos: 23 exact, 2 wrong, no change. Then confirmed once on the new trips (74 readable plates): 37 exact both, wrong 6 to 5, time unchanged. On the earlier dashcam sets 7 of 10 wrong readings have reading confidence above 0.95 and a threshold cannot remove them. The ua-accurate row of the table above was measured at 0.7.
