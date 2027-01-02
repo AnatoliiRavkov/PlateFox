@@ -31,7 +31,8 @@ RELEASES = ["https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-mod
             "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v6/",
             "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v7/",
             "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v8/",
-            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v9/"]
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v9/",
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v10/"]
 
 
 def main():

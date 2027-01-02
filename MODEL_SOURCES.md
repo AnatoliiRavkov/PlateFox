@@ -206,3 +206,5 @@ platefox-pl-v1.onnx (SHA256 f3b4d6248cb9da6a5e90aef14265e5dd3b64b7c444a39f3225f6
 
 ## INT8 copies, 2027-01-02 (ua-models-v9, CC BY 4.0)
 platefox-ua-detector-large-v1-int8.onnx (SHA256 3e3e1320f9d59cdd8901ceafd555f2c701ab830ae2709fca980ebf82c63b73f4) from platefox-ua-detector-large-v1.onnx, and platefox-ua-road-v1-int8.onnx (SHA256 cf27e6ddb6b28b81c1df1f8e872d0afd387e17afb01c4882145369ff473b0e68) from platefox-ua-road-v1.onnx. training/quantize_large.py, no retraining. Ranges were measured on train data of the source networks only: 64 frames of the AUTO.RIA Numberplate Dataset and 512 rows of the AUTO.RIA Numberplate OCR UA Dataset. Same sources and terms as the source networks.
+
+platefox-ua-detector-v1-int8.onnx (SHA256 d885c603995feb628ece8e4132e178c9e4e09e4d32d734e2584bb1b117d9c2c8, ua-models-v10, CC BY 4.0) from platefox-ua-detector-v1.onnx. The same script (argument small) and the same 64 train frames, no retraining. Same source and terms as the source network.

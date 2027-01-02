@@ -53,6 +53,12 @@ jobs:
       - run: platefox benchmark --model ua-auto --model-dir hub --device cpu --runs 60 --int8
       - run: platefox benchmark --model ua-auto --model-dir hub --device cpu --runs 60
       - run: platefox benchmark --model ua-auto --model-dir hub --device cpu --runs 60 --int8
+      - run: platefox models download ua-dashcam --model-dir hub
+      - run: platefox doctor --model ua-dashcam --model-dir hub --device cpu --int8
+      - run: platefox benchmark --model ua-dashcam --model-dir hub --device cpu --runs 40
+      - run: platefox benchmark --model ua-dashcam --model-dir hub --device cpu --runs 40 --int8
+      - run: platefox benchmark --model ua-dashcam --model-dir hub --device cpu --runs 40
+      - run: platefox benchmark --model ua-dashcam --model-dir hub --device cpu --runs 40 --int8
   quality:
     runs-on: ubuntu-latest
     steps:

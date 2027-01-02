@@ -1,9 +1,10 @@
-"""Static INT8 copies of the large detector and the road OCR, calibrated on train data only.
+"""Static INT8 copies of both detectors and the road OCR, calibrated on train data only.
 
 python -m training.quantize_large detector
+python -m training.quantize_large small     # the small detector
 python -m training.quantize_large road      # needs torch (local/cnn-deps)
 
-The first three detector convolutions, its output convolution and box decoding stay FP32:
+The first detector convolutions (three in the large one, two in the small one), the output convolution and box decoding stay FP32:
 full quantization puts boxes and scores on one scale and finds nothing.
 Writes to local/int8-large. The library uses them with int8=True (catalog package ua-int8).
 """
@@ -24,8 +25,8 @@ from onnxruntime.quantization import (
 )
 
 OUT = Path("local/int8-large")
-NAMES = {"detector": "platefox-ua-detector-large-v1", "road": "platefox-ua-road-v1"}
-ROLES = {"detector": "detector-large", "road": "road"}
+NAMES = {"detector": "platefox-ua-detector-large-v1", "small": "platefox-ua-detector-v1", "road": "platefox-ua-road-v1"}
+ROLES = {"detector": "detector-large", "small": "detector", "road": "road"}
 
 
 class Batches(CalibrationDataReader):
@@ -70,8 +71,8 @@ def road_rows(count=512):
     return np.split(mixed[np.random.default_rng(2).permutation(count)], 16)
 
 
-def float_nodes(path):
-    """Detector nodes that stay FP32: three first convolutions and everything after the last shared one."""
+def float_nodes(path, first):
+    """Detector nodes that stay FP32: the first convolutions and everything after the last shared one."""
     nodes = onnx.load(str(path)).graph.node
     maker = {name: node for node in nodes for name in node.output}
     body = set()
@@ -86,7 +87,7 @@ def float_nodes(path):
     for node in nodes:
         keep.append(node.name)
         convs += node.op_type == "Conv"
-        if convs == 3:
+        if convs == first:
             break
     return keep
 
@@ -103,8 +104,8 @@ def main():
     source = OUT / (args.network + "-fp32.onnx")
     shutil.copyfile(found, source)
     target = OUT / (NAMES[args.network] + "-int8.onnx")
-    if args.network == "detector":
-        batches, skip = detector_frames(), float_nodes(source)
+    if args.network != "road":
+        batches, skip = detector_frames(), float_nodes(source, 2 if args.network == "small" else 3)
         ops = ["Conv", "Mul", "Add", "Sigmoid", "Concat", "Resize", "MaxPool"]
         extra = {"CalibMovingAverage": True, "CalibMovingAverageConstant": 0.05}
     else:

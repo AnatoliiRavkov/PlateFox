@@ -25,8 +25,8 @@ SURE_1995, SQUARE_SURE_1995 = .9, .95
 # Long side of the detector input for photos that are not square, chosen on dashcam photos (BENCHMARK.md).
 # ua-dashcam keeps its scale and only drops the empty bars: small plates are found in the tiles.
 WIDE_SIDE = {"ua-balanced": 576, "ua-auto": 576, "ua-accurate": 576, "ua-nano": 576, "ua-dashcam": 512}
-# Profiles built on the two large networks; the small ones are not faster in INT8.
-INT8_PROFILES = ("ua-balanced", "ua-auto")
+# ua-accurate makes twice as many mistakes on compact plates with INT8 networks (BENCHMARK.md).
+INT8_PROFILES = ("ua-balanced", "ua-auto", "ua-dashcam", "ua-nano")
 # A symbol below this is more likely wrong than right, whatever the mean confidence of the text.
 SURE_SYMBOL = .5
 
@@ -64,7 +64,7 @@ class PlateRecognizer:
                  int8: bool=False):
         from .hub import PROFILES
         if int8 and model not in INT8_PROFILES:
-            raise ValueError("int8 works with the profiles "+" and ".join(INT8_PROFILES))
+            raise ValueError("int8 works with the profiles "+", ".join(INT8_PROFILES))
         manager = ModelManager(model_dir,offline,auto_download)
         self._margin_retry = False
         tile_stride = .75
@@ -84,7 +84,9 @@ class PlateRecognizer:
                 LOG.warning("int8 is for the CPU only, using the usual networks")
             elif int8:
                 quick=manager.install_profile("ua-int8")
-                detector_manifest,ocr_manifest = quick["detector-large-int8"],quick["road-int8"]
+                detector_manifest=quick["detector-large-int8" if "detector-large" in assets else "detector-int8"]
+                if "modern" not in assets:  # the small reader of ua-nano is not faster in INT8
+                    ocr_manifest=quick["road-int8"]
             preprocessing="opencv"
             self._margin_retry = "road" in assets
             if model=="ua-auto":
