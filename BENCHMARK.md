@@ -842,3 +842,14 @@ Whole profiles, both networks swapped, 1 thread, two processes in parallel, FP32
 |ua-dashcam, 240 dashcam, road OCR only|100 to 101|7 to 6|1 / 0|89.7 to 85.6|168.4 to 148.9|
 
 The detector variant was chosen on validation, but an earlier one (FP32 output Conv, 67 to 63) had already been seen on the dashcam set. Files: 4.53 to 1.29 MB and 4.78 to 1.25 MB. Not measured: ARM, macOS, CPUs with VNNI, memory, WOG. In the library as the option int8, off by default.
+
+GitHub hosted runners, PR #42, platefox benchmark --model ua-auto, 2 threads, blank 1080p frame (detector only, no reading), 60 runs, four values per variant from two jobs, median ms:
+|system|FP32|INT8|
+|-|-|-|
+|Ubuntu ARM64|24.5-25.1|10.5-11.1|
+|macOS Apple Silicon|18.7-28.3|7.5-12.2|
+|Ubuntu x64|6.8-7.0|4.5-4.6|
+|Windows x64|12.0-12.4|8.8-9.3|
+|macOS Intel|26.3-32.2|14.9-21.1|
+
+macOS runners are noisy. Accuracy was not measured on these systems.
