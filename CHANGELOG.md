@@ -1,4 +1,4 @@
-# Unreleased
+# PlateFox 0.5.9
 New experimental option int8=True (--int8) for ua-balanced and ua-auto on a CPU, off by default: INT8 copies of the large detector and the road reader, package ua-int8 (`platefox models download ua-int8`). On dashcam photos it takes about 22 percent less time on a laptop with AVX2. On 132 labeled plates from one camera 67 were read exactly before and after; wrong answers went from 4 to 6 (ua-balanced) and from 5 to 7 (ua-auto). ARM and newer x86 CPUs can behave differently. Without the option nothing changes.
 
 # PlateFox 0.5.8
