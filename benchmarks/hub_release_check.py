@@ -21,13 +21,17 @@ from platefox import PlateRecognizer, model_manager
 from platefox.hub import EXTRAS, catalog
 from platefox.hub import PROFILES as ALL_PROFILES
 from platefox.model_manager import ModelManager
+from platefox.recognizer import INT8_PROFILES
 
 PROFILES = [n for n in ALL_PROFILES  # only published weights
             if all(c["license"] != "LicenseRef-Pending" for c in catalog(n).values())]
 RELEASES = ["https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v1/",
             "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v2/",
             "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v5/",
-            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v6/"]
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v6/",
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v7/",
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v8/",
+            "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v9/"]
 
 
 def main():
@@ -72,7 +76,7 @@ def main():
         frame = np.zeros((480, 640, 3), np.uint8)
         for name in PROFILES:
             with PlateRecognizer(model=name, model_dir=root, offline=True, device="cpu",
-                                 transit_plates=True) as r:
+                                 transit_plates=True, int8=name in INT8_PROFILES) as r:
                 r.recognize(frame)
         report["offline_profiles_ok"] = len(PROFILES)
     if args.mirror is None:

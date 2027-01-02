@@ -341,4 +341,6 @@ Profile ua-dashcam bundles this for dashcams: a larger OCR (ua-models-v2, CC BY 
 
 Red Ukrainian transit plates (experimental): `platefox models download ua-transit`, then `PlateRecognizer(model="ua-auto", transit_plates=True)`. Trained on real and synthetic plates. On 2074 real crops not used for training it read 1956 exactly with 13 wrong.
 
+Faster networks for ua-balanced and ua-auto on a CPU (experimental): `platefox models download ua-int8`, then `PlateRecognizer(model="ua-auto", int8=True)` or `--int8`. On a laptop with AVX2 dashcam photos took about 22% less time; of 132 plates from one camera 67 were read exactly before and after, with 2 more wrong answers.
+
 Polish plates, one row (experimental): `PlateRecognizer(model="pl")`. On 102 test crops 90 correct, 2 wrong, 10 without an answer. Similar plates of other countries can be called Polish. See docs/model-hub.md.

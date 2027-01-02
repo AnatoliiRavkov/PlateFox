@@ -111,6 +111,47 @@
     "training_source": "training/train_detector_large.py",
     "version": "1"
   },
+  "detector-large-int8": {
+    "alphabet": "",
+    "best_epoch": 26,
+    "bytes": 1285975,
+    "cache_sha256": "3aba23039dfe8d58119ee6f2d3e2a004887f5e0d63b886b02bb7e9a53a59dc9e",
+    "calibration_sha256": "2b8cb073f18f8832ea06e49c8d002cd1ce9b07c299a49ef20c12b1d83933c4f4",
+    "color": "GRAY",
+    "dataset": "AUTO.RIA Numberplate Dataset. Copyright 2018-2025 ARS Online OU, low-light contribution by Oleksandr Reikin (WOG). CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Grayscale crops and transformed annotations. https://nomeroff.net.ua/datasets/autoriaNumberplateDataset-2026-01-13.zip",
+    "decoder": "end2end",
+    "file": "platefox-ua-detector-large-v1-int8.onnx",
+    "format": "xyxy_score_tl_tr_br_bl",
+    "frames": {
+      "test_wog": 156,
+      "train": 15944,
+      "val": 2162
+    },
+    "input": "image",
+    "layout": "NCHW",
+    "license": "CC-BY-4.0",
+    "low_light_aug": true,
+    "network": "Large m",
+    "original_threshold": 0.41240549087524414,
+    "outputs": [
+      "detections"
+    ],
+    "parent_sha256": "32e5014cfb4bd974377394345e61e9440884a0b61e442c0b2de1ac476648ca44",
+    "parent_training_source": "training/train_detector_large.py",
+    "pilot": false,
+    "quantization": "static QDQ, per channel, 7-bit weights, calibrated on train data",
+    "scale": 0.00392156862745098,
+    "schema": 1,
+    "seed": 97,
+    "sha256": "3e3e1320f9d59cdd8901ceafd555f2c701ab830ae2709fca980ebf82c63b73f4",
+    "size": [
+      512,
+      512
+    ],
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v9/platefox-ua-detector-large-v1-int8.onnx",
+    "training_source": "training/quantize_large.py",
+    "version": "1"
+  },
   "fields": {
     "alphabet": "ABCEHIKMOPTX0123456789",
     "archive_index_sha256": "d62d529fda1111717427d7af8fefbab0d785d754faac8ea71744e064b4447b97",
@@ -286,6 +327,45 @@
     "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v2/platefox-ua-road-v1.onnx",
     "train_count": 80660,
     "training_source": "training/train_cnn_big.py",
+    "version": "1",
+    "views": 5
+  },
+  "road-int8": {
+    "alphabet": "ABCEHIKMOPTX0123456789DFGLYZ",
+    "best_epoch": 13,
+    "bytes": 1248642,
+    "cache_sha256": "97b9276128b89263250450cf636a7ab52223d1e407823866aeed93e1a11f7dc7",
+    "calibration_sha256": "7930e0a9d8d2aef63311a55a9f5cbbc11846239bd3b436a424d15a00a24b1d2d",
+    "color": "GRAY",
+    "dataset": "AUTO.RIA Numberplate OCR UA Dataset, Copyright 2018-2025 ARS Online OU. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Filtered and rectified; network trained from random initialization with synthetic blur, glare, noise and slant. https://nomeroff.net.ua/datasets/autoriaNumberplateOcrUa-2025-01-10.zip",
+    "decoder": "ua_cnn",
+    "file": "platefox-ua-road-v1-int8.onnx",
+    "format": "probabilities",
+    "input": "image",
+    "layout": "NCHW",
+    "license": "CC-BY-4.0",
+    "outputs": [
+      "prob"
+    ],
+    "parent_sha256": "db6531a4e20a18a5ac64cc52f2b8fe5ba0fd25a380340b92f9bc044dd85a9f3c",
+    "parent_training_source": "training/train_cnn_big.py",
+    "perspective_retry": true,
+    "pilot": false,
+    "preprocessing": "sequence_tensor",
+    "quantization": "static QDQ, per channel, 7-bit weights, calibrated on train data",
+    "scale": 0.00392156862745098,
+    "schema": 1,
+    "seed": 2026,
+    "selection_views": 5,
+    "sha256": "cf27e6ddb6b28b81c1df1f8e872d0afd387e17afb01c4882145369ff473b0e68",
+    "size": [
+      128,
+      24
+    ],
+    "slots": "LLDDDDLL",
+    "source": "https://github.com/AnatoliiRavkov/PlateFox/releases/download/ua-models-v9/platefox-ua-road-v1-int8.onnx",
+    "train_count": 80660,
+    "training_source": "training/quantize_large.py",
     "version": "1",
     "views": 5
   },

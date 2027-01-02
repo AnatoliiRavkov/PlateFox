@@ -1,3 +1,6 @@
+# Unreleased
+New experimental option int8=True (--int8) for ua-balanced and ua-auto on a CPU, off by default: INT8 copies of the large detector and the road reader, package ua-int8 (`platefox models download ua-int8`). On dashcam photos it takes about 22 percent less time on a laptop with AVX2. On 132 labeled plates from one camera 67 were read exactly before and after; wrong answers went from 4 to 6 (ua-balanced) and from 5 to 7 (ua-auto). ARM and newer x86 CPUs can behave differently. Without the option nothing changes.
+
 # PlateFox 0.5.8
 The detector input in the shape of a wide frame now also works in ua-accurate, ua-nano and ua-dashcam. On 132 labeled dashcam plates from one camera: ua-accurate 58 to 65 read exactly, wrong 3 to 4; ua-nano 28 to 35, wrong 26 to 25, and 18 percent less time. ua-dashcam keeps its answers on 1080p and takes 4 percent less time; on the same photos reduced to 720p it takes 24 percent less, with a few other answers. 4:3 photos do not change. CPU only.
 

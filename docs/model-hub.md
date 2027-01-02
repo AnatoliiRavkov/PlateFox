@@ -12,6 +12,7 @@ PlateFox supports pinned Ukrainian profiles. The wheel includes manifests only. 
 | ua-dashcam | 5410002 | Experimental: small single-line plates in wide road and dashcam frames |
 | pl | 9317721 | Experimental: one-row Polish plates |
 | ua-transit | 4782859 | Experimental add-on for the profiles above: red transit plates. Not a model on its own |
+| ua-int8 | 2534617 | Experimental add-on for ua-balanced and ua-auto: faster INT8 networks. Not a model on its own |
 
 ua-dashcam presets tile_size=720, tile_roi=(0, 0.28, 1, 0.94) recognition_threshold=0.98 and weak_box_ocr=0.98; explicit arguments override them. Its OCR comes from the release [ua-models-v2](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v2) (CC BY 4.0, same terms and NOTICE.txt rule), the detector from ua-models-v1. Tuned on 63 readable plates from one camera; on 69 plates from later trips it read 48 exactly with 3 wrong (ua-balanced: 18 and 11). See BENCHMARK.md.
 
@@ -22,6 +23,8 @@ ua-balanced and ua-auto use a larger plate detector from [ua-models-v6](https://
 ua-auto and ua-1995 also read two-row 1995 plates: five digits above two letters, both the car form with a flag and the tractor and trailer form with cut lower corners. The reader comes from [ua-models-v7](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v7) (CC BY 4.0, same terms and NOTICE.txt rule). On held-out crops it read 95 of 115 car plates (1 wrong) and 48 of 59 tractor plates (1 wrong); an unsure plate gives no answer. Modern square plates need ua-accurate. See BENCHMARK.md.
 
 Red transit plates (12 AB 3456 or T1 AB 2345, one row): run `platefox models download ua-transit`, then use `PlateRecognizer(model="ua-auto", transit_plates=True)` or `--transit-plates`. The weights come from [ua-models-v5](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v5) (CC BY 4.0). Do not use ua-models-v3: it reads the first letter T as 7. Results have plate_type "transit". The reader was trained on real and synthetic plates. On 2074 real crops of the AUTO.RIA transit test split, not used for training, it read 1956 exactly with 13 wrong (0.3.0: 1538 and 40); on 286 plates in whole photos ua-balanced returned 263 exact and 3 wrong (0.3.0: 200 and 12). Three-row motorcycle plates are not supported. See BENCHMARK.md.
+
+INT8 networks (experimental, CPU only): run `platefox models download ua-int8` and download the profile as usual, then use `PlateRecognizer(model="ua-auto", int8=True)` or `--int8`. Works with ua-balanced and ua-auto. On 240 dashcam photos on an i3-8145U the mean time fell by 22 to 23 percent; exact answers stayed at 67 of 132, wrong ones rose by 2. On 29 one-line photos one plate fewer was read. ARM, macOS and newer x86 CPUs were not measured: compare with `platefox benchmark` first. On other devices the option is ignored with a warning. The weights come from [ua-models-v9](https://github.com/AnatoliiRavkov/PlateFox/releases/tag/ua-models-v9) (CC BY 4.0, same terms and NOTICE.txt rule). See BENCHMARK.md.
 
 Names describe processing modes. They do not guarantee relative accuracy. The existing nano, balanced and accurate names still refer to third-party models. The default stays synthetic.
 

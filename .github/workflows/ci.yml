@@ -32,6 +32,27 @@ jobs:
       - run: platefox doctor
       - run: platevision --version
       - run: python -m pytest -q
+  int8:
+    # Published INT8 weights on every CPU family: they load, run, and the log shows the speed of both variants.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ".[opencv]" psutil --only-binary=numpy,onnxruntime,opencv-python-headless,Pillow,psutil
+      - run: platefox models download ua-auto --model-dir hub
+      - run: platefox models download ua-int8 --model-dir hub
+      - run: platefox doctor --model ua-auto --model-dir hub --device cpu --int8
+      - run: platefox benchmark --model ua-auto --model-dir hub --device cpu --runs 60
+      - run: platefox benchmark --model ua-auto --model-dir hub --device cpu --runs 60 --int8
+      - run: platefox benchmark --model ua-auto --model-dir hub --device cpu --runs 60
+      - run: platefox benchmark --model ua-auto --model-dir hub --device cpu --runs 60 --int8
   quality:
     runs-on: ubuntu-latest
     steps:

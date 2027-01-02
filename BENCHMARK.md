@@ -815,3 +815,30 @@ The size found for ua-balanced (576), not tuned again; ua-dashcam keeps its scal
 |ua-dashcam, photos reduced to 720p|75 to 77|5 to 4|5 / 3|85 to 65|
 
 ua-accurate on the 31 wide photos of compact plates: 31 to 31; answers that match no label on dashcam photos 4 to 5. ua-1995 is not changed: there are no wide photos of such plates to measure. The gain is not checked on another camera.
+
+### Static INT8 of the large detector and the road OCR, 2027-01-02
+i3-8145U (AVX2, no VNNI), ORT 1.32. Share of the time on 40 dashcam frames, 2 threads, detector / OCR / the rest: ua-balanced 70 / 18 / 12%, ua-auto 53 / 29 / 17%, ua-dashcam 66 / 15 / 20%, ua-nano 79 / 3 / 18%, ua-accurate 39 / 9 / 52%.
+python -m training.quantize_large detector, then road. QDQ, per channel, 7-bit weights, calibrated on train only. Small networks (detector-v1, modern-v1) are slower in INT8 and stay FP32.
+Variants of the large detector, 2162 v2 validation frames, 1501 boxes, and 576x352 latency with 1 thread, ms (FP32 in the same run 19.9 to 21.1):
+|variant|found|extra boxes|ms|
+|-|-|-|-|
+|FP32|1329|156|19.9-21.1|
+|Conv only|not measured|not measured|20.3|
+|everything|0|0|16.9|
+|FP32 box decoding|1309|129|17.0|
+|and FP32 output Conv|1319|136|16.9-17.3|
+|and percentile 99.99|1318|138|not measured|
+|and moving average ranges|1326|151|17.1|
+|and first three Conv in FP32, chosen|1329|157|15.1|
+
+Road OCR, 1914 validation rows, one view: 1890 to 1889 exact, night copies 1832 to 1829; batch of 16, 1 thread 22.7 to 18.0 ms.
+Whole profiles, both networks swapped, 1 thread, two processes in parallel, FP32 to INT8 (the dashcam set is one camera, 132 plates, used many times):
+|profile, photos|exact|wrong|gained / lost|mean ms|P95 ms|
+|-|-|-|-|-|-|
+|ua-balanced, 240 dashcam|67 to 67|4 to 6|1 / 1|38.6 to 29.7|74.8 to 53.6|
+|ua-auto, 240 dashcam|67 to 67|5 to 7|1 / 1|49.0 to 38.2|148.6 to 102.1|
+|ua-balanced, 29 one-line|23 to 22|0 to 0|0 / 1|58.5 to 43.9|92.0 to 69.0|
+|ua-auto, 29 one-line|24 to 23|0 to 0|1 / 2|49.4 to 39.0|91.4 to 81.7|
+|ua-dashcam, 240 dashcam, road OCR only|100 to 101|7 to 6|1 / 0|89.7 to 85.6|168.4 to 148.9|
+
+The detector variant was chosen on validation, but an earlier one (FP32 output Conv, 67 to 63) had already been seen on the dashcam set. Files: 4.53 to 1.29 MB and 4.78 to 1.25 MB. Not measured: ARM, macOS, CPUs with VNNI, memory, WOG. In the library as the option int8, off by default.
