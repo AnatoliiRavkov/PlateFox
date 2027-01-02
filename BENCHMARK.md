@@ -853,3 +853,21 @@ GitHub hosted runners, PR #42, platefox benchmark --model ua-auto, 2 threads, bl
 |macOS Intel|26.3-32.2|14.9-21.1|
 
 macOS runners are noisy. Accuracy was not measured on these systems.
+
+### Static INT8 of the small detector, 2027-01-02
+python -m training.quantize_large small. Full INT8 was slower than FP32; with the first Conv layers in FP32 it is faster. i3-8145U, other programs running, variants in random order, median ms, FP32 and then 1 to 5 first Conv in FP32:
+|input, threads|FP32|1|2, chosen|3|4|5|
+|-|-|-|-|-|-|-|
+|576x352, 1|9.64|8.34|8.05|7.99|8.24|8.20|
+|three 512x512, 1|38.6|32.3|31.3|31.5|31.9|33.4|
+|576x352, 2|6.37|6.11|5.97|5.89|5.98|5.91|
+|three 512x512, 2|26.2|22.8|23.0|21.3|22.6|22.6|
+
+2162 v2 validation frames, 1501 boxes, found / extra: FP32 1290 / 157, two Conv 1285 / 152, three 1284 / 149, four 1283 / 154. Chosen on validation, then one run of whole profiles, 1 thread, two processes in parallel, 240 dashcam photos of one camera, 132 plates, used many times:
+|profile, INT8 parts|exact|wrong|gained / lost|mean ms|
+|-|-|-|-|-|
+|ua-dashcam, small detector and road OCR|100 to 100|7 to 6|1 / 1|112.7 to 97.5|
+|ua-nano, small detector|35 to 37|25 to 25|3 / 1|17.2 to 15.1|
+|ua-accurate, small detector and road OCR|65 to 68|4 to 6|6 / 3|223.8 to 201.0|
+
+ua-nano on 29 one-line photos: 21 to 21, 23.4 to 21.1 ms. ua-accurate on 214 compact plates: 209 to 205 exact, 4 to 8 wrong (1 gained, 5 lost), 125.9 to 108.6 ms, so INT8 is not for ua-accurate. ua-1995 is not measured. In the library as the option int8 for ua-dashcam and ua-nano.
