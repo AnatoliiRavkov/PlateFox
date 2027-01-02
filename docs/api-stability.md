@@ -31,7 +31,7 @@ CLI: `platefox recognize | stream | video | benchmark | doctor | models
 `--country`, `--preprocessing`, `--threads`, `--fps`, `--output`.
 `platevision` stays an alias of `platefox` through 1.x.
 
-`recognition_threshold` defaults to None: 0.7, 0.98 for the experimental profile
+`recognition_threshold` defaults to None: 0.7, 0.9 for ua-accurate, 0.98 for the experimental profile
 `ua-dashcam`, or 0.9 for the experimental profile `pl`. These profiles are not part of the stable list.
 
 ## Experimental (may change or move in any 0.x or 1.x minor release)

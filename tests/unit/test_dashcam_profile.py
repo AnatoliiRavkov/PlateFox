@@ -63,3 +63,11 @@ def test_explicit_values_win():
         assert r.threshold == .7 and r.weak_box_ocr == 1.
         assert r.detector.tile == 960 and tuple(r.detector.roi) == (0, 0, 1, 1)
         assert r.detector.stride == .75
+
+
+@installed
+def test_accurate_profile_is_stricter_by_default():
+    with reader(model="ua-accurate") as r:
+        assert r.threshold == .9
+    with reader(model="ua-accurate", recognition_threshold=.7) as r:
+        assert r.threshold == .7
