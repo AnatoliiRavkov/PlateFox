@@ -871,3 +871,22 @@ python -m training.quantize_large small. Full INT8 was slower than FP32; with th
 |ua-accurate, small detector and road OCR|65 to 68|4 to 6|6 / 3|223.8 to 201.0|
 
 ua-nano on 29 one-line photos: 21 to 21, 23.4 to 21.1 ms. ua-accurate on 214 compact plates: 209 to 205 exact, 4 to 8 wrong (1 gained, 5 lost), 125.9 to 108.6 ms, so INT8 is not for ua-accurate. ua-1995 is not measured. In the library as the option int8 for ua-dashcam and ua-nano.
+
+GitHub hosted runners, PR #44, platefox benchmark --model ua-dashcam, 2 threads, blank 1080p frame (plate search only, no reading), 40 runs, four values per variant from two jobs, median ms:
+|system|FP32|INT8|
+|-|-|-|
+|Ubuntu ARM64|57.6-58.3|25.8-26.3|
+|macOS Apple Silicon|41.1-66.3|19.9-33.6|
+|Ubuntu x64|11.3-14.5|9.8-12.2|
+|Windows x64|14.4-20.1|11.9-18.1|
+|macOS Intel|47.5-66.1|30.6-52.4|
+
+macOS runners are noisy. Accuracy was not measured on these systems.
+
+### Table and histogram for 8-bit crops in ua-accurate, 2027-01-02
+Profile before the change, 1 thread: networks 47 to 49% of the time, fields.py 26% on dashcam photos, np.percentile 9% on compact plates. Crops are 8-bit, so the brightness formula is computed for 256 values and applied with cv2.LUT, and percentiles come from a histogram.
+Answers, scores, boxes and alternatives are equal on all 483 photos (240 dashcam, 214 compact, 29 one-line). Old and new code in turn in one process, 1 network thread, mean ms per photo:
+|photos|wall|CPU|
+|-|-|-|
+|60 dashcam|214.4 to 199.5|303.9 to 276.0|
+|72 compact|132.4 to 121.1|194.7 to 179.7|
