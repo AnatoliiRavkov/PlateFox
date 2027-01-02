@@ -244,3 +244,29 @@ def flatten_plate(frame, corners, margin):
     image = frame if isinstance(frame, np.ndarray) else np.asarray(frame.convert("RGB"))
     view = cv2.warpPerspective(image, matrix, (w, h), borderMode=cv2.BORDER_REPLICATE)
     return read(view) if isinstance(frame, np.ndarray) else Image.fromarray(view)
+
+
+BYTES = np.arange(256, dtype=np.float32)
+
+
+def byte_levels(gray, low, high):
+    """np.percentile(gray, [low, high]) of an 8-bit image from its histogram: the same numbers, faster."""
+    import cv2
+
+    cdf = cv2.calcHist([gray], [0], None, [256], [0, 256]).ravel().cumsum(dtype=np.float64)
+    out = []
+    for q in (low, high):
+        rank = (gray.size - 1) * (q / 100)
+        k = int(rank)
+        a, b = np.searchsorted(cdf, (k, k + 1), side="right")
+        b, t = min(b, 255), rank - k
+        # Both forms as in NumPy, so that rounding is equal as well.
+        out.append(np.float64(a + (b - a) * t if t < .5 else b - (b - a) * (1 - t)))
+    return out
+
+
+def ink_map(gray, high, span):
+    """clip((high - gray) / span, 0, 1) of an 8-bit image by a table of its 256 possible values."""
+    import cv2
+
+    return cv2.LUT(gray, np.clip((high - BYTES) / span, 0, 1))

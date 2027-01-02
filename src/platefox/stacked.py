@@ -80,10 +80,13 @@ def compact_views(crop):
     import cv2
     import numpy as np
 
+    from .preprocessing import byte_levels, ink_map
+
     gray = cv2.resize(np.asarray(crop.convert("L")), (240, 160))
     rgb = cv2.resize(np.asarray(crop.convert("RGB")), (240, 160)).astype(np.int16)
     gray[:, :36][rgb[:, :36, 2] - rgb[:, :36, 0] > 38] = 255
-    if np.percentile(gray, 90) - np.percentile(gray, 5) < 25:
+    low, high = byte_levels(gray, 5, 90)
+    if high - low < 25:
         return []
     views = []
     # Estimate character groups from the whole field, ignoring the blue band.
@@ -127,10 +130,8 @@ def compact_views(crop):
                         field = gray[y : y + h, max(0, x - pad) : x + w + pad]
                     else:
                         field = gray[y : y + h, x : x + w]
-                    lo, hi = np.percentile(field, [5, 95])
-                    ink = np.clip(
-                        (hi - field.astype(np.float32)) / max(1, hi - lo), 0, 1
-                    )
+                    lo, hi = byte_levels(field, 5, 95)
+                    ink = ink_map(field, hi, max(1, hi - lo))
                     row[0, 3:21, start : start + 12] = cv2.resize(
                         ink, (12, 18), interpolation=cv2.INTER_AREA
                     )
@@ -165,10 +166,10 @@ def compact_views(crop):
             right = max(s[0] + s[2] for s in boxes)
             bottom = max(s[1] + s[3] for s in boxes)
             field = region[top:bottom, left:right]
-            lo, hi = np.percentile(field, [7, 90])
+            lo, hi = byte_levels(field, 7, 90)
             if hi - lo < 20:
                 break
-            ink = np.clip((hi - field.astype(np.float32)) / (hi - lo), 0, 1)
+            ink = ink_map(field, hi, hi - lo)
             pieces.append(cv2.resize(ink, (width, 18), interpolation=cv2.INTER_AREA))
         if len(pieces) == 3:
             row = np.zeros((1, 24, 128), np.float32)

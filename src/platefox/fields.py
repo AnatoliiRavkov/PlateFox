@@ -19,10 +19,11 @@ def fields(image):
 def _layouts(gray, three_only=False):
     import cv2
 
+    from .preprocessing import BYTES
+
     lo, hi = _levels(gray[:, 35:225])
-    ink = np.clip((hi - gray.astype(np.float32)) / max(25, hi - lo), 0, 1).astype(
-        np.float32
-    )
+    # A table of the 256 possible values instead of the same formula for every pixel.
+    ink = cv2.LUT(gray, np.clip((hi - BYTES) / max(25, hi - lo), 0, 1).astype(np.float32))
     layouts = (
         ((40, 2, 120, 77), (54, 68, 217, 158), (137, 2, 220, 77)),
         ((65, 0, 203, 53), (30, 48, 229, 109), (57, 105, 200, 160)),
