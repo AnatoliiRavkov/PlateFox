@@ -60,6 +60,7 @@ def main(argv=None):
         p.add_argument("--recover",action="store_true",help="Retry empty frames with exposure correction, deblurring and tiles")
         p.add_argument("--ua-cyrillic",action="store_true",help="Try Cyrillic lower pair on compact numeric-first plates")
         p.add_argument("--transit-plates",action="store_true",help="Also read red UA transit plates (experimental, needs models download ua-transit)")
+        p.add_argument("--int8",action="store_true",help="Faster networks for ua-balanced and ua-auto on a CPU (experimental, needs models download ua-int8)")
         p.add_argument("--threads",type=int,default=min(2,os.cpu_count() or 1),help="CPU threads per network (default: 2, or 1 on a single core)")
         if name in ("recognize","video","stream"):
             p.add_argument("source")
@@ -146,7 +147,7 @@ def main(argv=None):
                          ua_1995_manifest=a.ua_1995_manifest,
                          refine_corners=a.refine_corners,multiscale=a.multiscale,
                          corner_model=a.corner_model,
-                         recover=a.recover,transit_plates=a.transit_plates,
+                         recover=a.recover,transit_plates=a.transit_plates,int8=a.int8,
                          model_dir=a.model_dir,
                          preprocessing=a.preprocessing,intra_op_num_threads=a.threads,ua_stacked=a.ua_stacked,
                          return_crop=bool(getattr(a,"crops",None))) as r:

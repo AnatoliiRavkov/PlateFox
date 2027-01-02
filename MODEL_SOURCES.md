@@ -203,3 +203,6 @@ platefox-ua-square-v1.onnx (SHA256 d07de9d050c7e15ad056664f426188254f51d7b39f0d5
 ### ua-models-v8, 2026-12-29
 
 platefox-pl-v1.onnx (SHA256 f3b4d6248cb9da6a5e90aef14265e5dd3b64b7c444a39f3225f6a53a36030c76), reader of the pl profile. training/pl_data.py and training/train_pl.py, encoder from the ua-models-v2 OCR family (local/cnn-v8), trained on one-row plates of the AUTO.RIA Numberplate OCR EU Dataset 2023-06-26 (CC BY 4.0, Copyright 2018-2023 ARS Online OU, https://nomeroff.net.ua/datasets/autoriaNumberplateOcrEu-2023-06-26.zip). Epoch chosen on validation plates; texts of the validation and test splits were kept out of training. Weights license: CC BY 4.0, approved by the owner. NOTICE.txt in the release.
+
+## INT8 copies, 2027-01-02 (ua-models-v9, CC BY 4.0)
+platefox-ua-detector-large-v1-int8.onnx (SHA256 3e3e1320f9d59cdd8901ceafd555f2c701ab830ae2709fca980ebf82c63b73f4) from platefox-ua-detector-large-v1.onnx, and platefox-ua-road-v1-int8.onnx (SHA256 cf27e6ddb6b28b81c1df1f8e872d0afd387e17afb01c4882145369ff473b0e68) from platefox-ua-road-v1.onnx. training/quantize_large.py, no retraining. Ranges were measured on train data of the source networks only: 64 frames of the AUTO.RIA Numberplate Dataset and 512 rows of the AUTO.RIA Numberplate OCR UA Dataset. Same sources and terms as the source networks.

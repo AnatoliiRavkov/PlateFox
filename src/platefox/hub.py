@@ -13,7 +13,7 @@ PROFILES = {
     "pl": ("detector-large", "polish"),
 }
 # Optional parts for the profiles above. Not usable as a model on their own.
-EXTRAS = {"ua-transit": ("transit",)}
+EXTRAS = {"ua-transit": ("transit",), "ua-int8": ("detector-large-int8", "road-int8")}
 PACKAGES = {**PROFILES, **EXTRAS}
 
 

@@ -63,7 +63,7 @@ def test_ordinary_ocr_manifest_is_refused(tmp_path):
         PlateRecognizer(transit_manifest=tmp_path / "missing.json")
 
 def test_transit_weights_are_a_separate_download(capsys):
-    assert EXTRAS == {"ua-transit": ("transit",)}
+    assert EXTRAS["ua-transit"] == ("transit",)
     assert not any("transit" in roles for roles in PROFILES.values())
     cfg = catalog("ua-transit")["transit"]
     assert cfg["slots"] == "DDLLDDDD" and cfg["license"] == "CC-BY-4.0"

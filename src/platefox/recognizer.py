@@ -11,7 +11,7 @@ from .geometry import PlateRectifier
 from .model_manager import BUILTIN, ModelManager
 from .ocr import PlateOCR
 from .preprocessing import Source, enhance, read, read_bgr
-from .runtime import Network
+from .runtime import LOG, Network, provider
 from .types import Detection, PlateResult
 from .validator import PlateValidator
 
@@ -25,6 +25,8 @@ SURE_1995, SQUARE_SURE_1995 = .9, .95
 # Long side of the detector input for photos that are not square, chosen on dashcam photos (BENCHMARK.md).
 # ua-dashcam keeps its scale and only drops the empty bars: small plates are found in the tiles.
 WIDE_SIDE = {"ua-balanced": 576, "ua-auto": 576, "ua-accurate": 576, "ua-nano": 576, "ua-dashcam": 512}
+# Profiles built on the two large networks; the small ones are not faster in INT8.
+INT8_PROFILES = ("ua-balanced", "ua-auto")
 # A symbol below this is more likely wrong than right, whatever the mean confidence of the text.
 SURE_SYMBOL = .5
 
@@ -58,8 +60,11 @@ class PlateRecognizer:
                  tile_roi: tuple[float, float, float, float] | None=None,
                  transit_plates: bool=False,
                  transit_manifest: str | Path | None=None,
-                 square_1995_manifest: str | Path | None=None):
+                 square_1995_manifest: str | Path | None=None,
+                 int8: bool=False):
         from .hub import PROFILES
+        if int8 and model not in INT8_PROFILES:
+            raise ValueError("int8 works with the profiles "+" and ".join(INT8_PROFILES))
         manager = ModelManager(model_dir,offline,auto_download)
         self._margin_retry = False
         tile_stride = .75
@@ -75,6 +80,11 @@ class PlateRecognizer:
             assets=manager.install_profile(model)
             detector_manifest=assets.get("detector-large") or assets["detector"]
             ocr_manifest=assets.get("modern") or assets.get("road") or assets.get("polish") or assets["legacy"]
+            if int8 and provider(device)!="CPUExecutionProvider":
+                LOG.warning("int8 is for the CPU only, using the usual networks")
+            elif int8:
+                quick=manager.install_profile("ua-int8")
+                detector_manifest,ocr_manifest = quick["detector-large-int8"],quick["road-int8"]
             preprocessing="opencv"
             self._margin_retry = "road" in assets
             if model=="ua-auto":
